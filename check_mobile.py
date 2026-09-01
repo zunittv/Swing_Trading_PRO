@@ -21,11 +21,21 @@ def main():
     required=[
         "web/index.html","web/service-worker.js","web/assets/app.js","web/assets/app.css",
         "web/assets/icon-192.png","web/assets/icon-512.png",
-        "Dockerfile","render.yaml","requirements.txt","release_manifest.json"
+        "Dockerfile","render.yaml","requirements.txt","release_manifest.json","frontend_bundle.py"
     ]
     for name in required:
         assert (BASE/name).exists(),name
     print("PWA/deployment files: OK")
+
+    from frontend_bundle import ensure_frontend
+    import tempfile, shutil
+    temp_web = Path(tempfile.mkdtemp(prefix="ssp_frontend_test_")) / "web"
+    created = ensure_frontend(temp_web)
+    assert (temp_web/"assets"/"app.js").exists()
+    assert (temp_web/"assets"/"app.css").exists()
+    assert (temp_web/"index.html").exists()
+    shutil.rmtree(temp_web.parent, ignore_errors=True)
+    print(f"Embedded frontend recovery: OK ({len(created)} files)")
 
     # Offline regression checks do not need Yahoo network access.
     import sys, types

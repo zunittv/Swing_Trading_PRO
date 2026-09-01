@@ -1,4 +1,4 @@
-# Swing Score Pro Mobile Standalone V32
+# Swing Score Pro Mobile Standalone V33
 
 This folder is intentionally separate from the Windows/Desktop application.
 
@@ -158,3 +158,21 @@ requirements.
 Swing Score Pro is a research/education tool. Market data can be delayed,
 incomplete or unavailable, and users should verify live prices, broker/prop-firm
 contract specifications and risk rules before execution.
+
+
+## V33 upload-hardening fix
+
+V33 fixes the Render deployment failure:
+
+`RuntimeError: Directory '/app/web/assets' does not exist`
+
+The mobile PWA frontend is now also embedded in `frontend_bundle.py`.
+At server startup, missing files under `web/` are automatically recreated
+before FastAPI mounts `/assets`.
+
+The Docker build also verifies that `web/assets/app.js` and `app.css` exist.
+This makes GitHub browser uploads much harder to break if a nested frontend
+folder is accidentally omitted.
+
+You should still upload the complete repository, including `web/`, because
+those files remain the normal source. The embedded bundle is a recovery layer.

@@ -19,6 +19,8 @@ from pydantic import BaseModel, Field
 from scanner_engine import scan_market
 from position_drawdown import calculate_trim_plan, calculate_buy_price_drawdown_scenario
 from sabio_manager import sabio_limits, analyze_symbol
+from frontend_bundle import ensure_frontend
+
 from macd_engine import (
     default_macd_profile, normalize_profile, analyze_macd_ticker,
     analyze_macd_at_time, profile_from_historical_replay
@@ -26,7 +28,8 @@ from macd_engine import (
 
 BASE = Path(__file__).resolve().parent
 WEB = BASE / "web"
-APP_VERSION = "32-mobile-standalone"
+_CREATED_FRONTEND_FILES = ensure_frontend(WEB)
+APP_VERSION = "33-mobile-standalone"
 NY = "America/New_York"
 
 DEFAULT_SCANNER_CONFIG = {
@@ -179,6 +182,7 @@ def health():
         "version": APP_VERSION,
         "time": datetime.now().astimezone().isoformat(timespec="seconds"),
         "architecture": "hosted-pwa",
+        "frontend_recovered_files": _CREATED_FRONTEND_FILES,
     }
 
 

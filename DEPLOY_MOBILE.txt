@@ -1,0 +1,56 @@
+MOBILE STANDALONE — QUICK DEPLOY
+
+GOAL
+----
+After deployment, your PC does NOT need to stay on.
+
+Anyone you give the HTTPS link to can open the app.
+They can install it to their Android/iPhone home screen.
+
+FILES USED BY THE HOST
+----------------------
+server.py
+requirements.txt
+Dockerfile
+web\
+scanner_engine.py
+timeframe_engine.py
+trade_plan.py
+position_drawdown.py
+sabio_manager.py
+macd_engine.py
+notifier.py
+
+RENDER-STYLE DEPLOYMENT
+-----------------------
+1. Put this entire folder in a GitHub repository.
+2. Create a new Web Service.
+3. Connect the repository.
+4. Choose Docker deployment.
+5. Health check:
+      /api/health
+6. Deploy.
+7. Open the HTTPS URL from your phone.
+
+INSTALL ON ANDROID
+------------------
+Open the HTTPS app URL in Chrome.
+Use the Install button when shown, or browser menu → Install app.
+
+INSTALL ON IPHONE
+-----------------
+Open the HTTPS app URL in Safari.
+Tap Share.
+Tap Add to Home Screen.
+
+SHARE WITH OTHER PEOPLE
+-----------------------
+Send them the same HTTPS URL.
+Each phone keeps its own private settings locally.
+
+IMPORTANT
+---------
+The public server performs market-data requests.
+Hosting limits and Yahoo availability/rate limits matter if many people use it.
+For a larger public user base, add a dedicated market-data provider, caching,
+rate limiting and accounts/cloud sync.

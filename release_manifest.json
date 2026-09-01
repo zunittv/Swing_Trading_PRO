@@ -1,0 +1,16 @@
+{
+  "mobile_version": "V32",
+  "desktop_core_version": "V32",
+  "architecture": "hosted-pwa",
+  "shared_core_files": [
+    "swing_engine.py",
+    "scanner_engine.py",
+    "pullback_scanner.py",
+    "timeframe_engine.py",
+    "trade_plan.py",
+    "sabio_manager.py",
+    "macd_engine.py",
+    "position_drawdown.py",
+    "notifier.py"
+  ]
+}

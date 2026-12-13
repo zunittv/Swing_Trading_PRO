@@ -39,6 +39,20 @@ def run():
         assert d.perps(coin)["books"][coin]["mid"] == 126
         clock.return_value=1021
         assert d.perps(coin)["books"][coin] == {"error":"Stale feed"}
+    ts = 60000 * 10000
+    candle = dict(t=ts,T=ts+59999,s="xyz:GOLD",i="1m",o="100",h="103",l="99",c="102",v="30")
+    with patch.object(d.time,"time",return_value=(ts+100000)/1000):
+        with patch.object(d.hl,"_info",return_value=[candle,dict(candle,t=ts+60000,T=ts+119999)]):
+            sample = d.history('HL:XYZ:GOLD')
+            assert len(sample) == 1 and sample.iloc[0].close == 102
+            assert "xyz:GOLD perpetual" in sample.attrs["data_source"]
+        with patch.object(d.hl,"_info",return_value=[dict(candle,s="xyz:OTHER")]):
+            try:
+                d.contract_bars("xyz:GOLD")
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("Mismatched contract accepted")
     d.CACHE.clear()
     print("Desk geometry, bucket boundaries, intervals and quote freshness passed.")
 

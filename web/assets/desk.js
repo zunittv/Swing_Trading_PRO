@@ -10,7 +10,8 @@ const Hosted=(()=>{
   const tc=t=>new Date(t).toLocaleString(undefined,{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
   const utc=t=>new Date(t*1000).toISOString().slice(11,16);
   const sym=s=>{s=String(s||"").trim().toUpperCase().replaceAll(" ","");return ["XAU/USD","XAU-USD","GOLDUSD","GOLD/USD"].includes(s)?"XAUUSD":s};
-  const valid=s=>/^[A-Z0-9^][A-Z0-9.^=_-]{0,23}$/.test(s)&&s!=="DEMO";
+  const isContract=s=>/^HL:[A-Z0-9._:-]{1,55}$/.test(s);
+  const valid=s=>isContract(s)||/^[A-Z0-9^][A-Z0-9.^=_-]{0,23}$/.test(s)&&s!=="DEMO";
   const el=id=>document.getElementById(id);
   let snapshot, preview, selected=[], historical=[], active="Plays", loading=false, problem="",request=0;
   let timer, toastId, marketNames=[], hlRef={}, hlInFlight=false, books={}, stamp=0, serverAt=0, gen=0, feedError="";
@@ -106,12 +107,13 @@ const Hosted=(()=>{
     const t=prefs().ticker,d=snapshot, watch=prefs().watch.includes(t);
     const box=el("page-desk");
     box.innerHTML=`<form class="row65" id="tickerForm">
-      <input class="symbol flex" name="ticker" aria-label="Ticker" list="symbols" value="${esc(t)}" maxlength="24" autocapitalize="characters" spellcheck="false" autocomplete="off" required>
+      <input class="symbol flex" name="ticker" aria-label="Ticker" list="symbols" value="${esc(t)}" maxlength="58" autocapitalize="characters" spellcheck="false" autocomplete="off" required>
       <datalist id="symbols">${prefs().watch.map(s=>`<option value="${esc(s)}">`).join("")}</datalist>
       <button type="button" data-do="star" aria-label="${watch?"Remove from":"Add to"} watchlist" class="${watch?"warn":""}" style="font-size:18px">${watch?"★":"☆"}</button>
       <button class="primary" type="submit" ${loading?"disabled":""}>${loading?"Loading…":"Analyze"}</button>${act("plan","Plan")}</form>
       <div id="tickerHint" hidden class="msg">Tap Analyze to load this ticker.</div>
-      <div id="deskBody">${problem?`<div class="msg">${esc(problem)} ${d?"Previous snapshot shown below.":""} ${nav("health","Data Health")}</div>`:""}
+      <div id="deskBody">${problem?`<div class="msg">${esc(problem)} ${d?"Previous snapshot shown below.":""} ${isContract(t)?"":nav("health","Data Health")}</div>`:""}
+      ${t==="XAUUSD"&&(problem||loading)?act("openContract","Chart gold perpetual · xyz:GOLD","xyz:GOLD","full stack"):""}
       ${loading?'<p>Loading minute bars and comparing timeframes…</p>':""}
       ${d?summary(d):(!loading?'<div class="panel">Tap Analyze for price history. '+act("preview","Show example")+'</div>':"")}</div>`;
     const input=box.querySelector("input");
@@ -135,7 +137,8 @@ const Hosted=(()=>{
     const older=!d.demo && Date.now()-Date.parse(d.asof)>20*60000;
     const long=d.alignment.signal.replace("_CANDIDATE","");
     return `<div class="panel">
-      <div class="between"><div class="price"><span>${esc(d.ticker)}</span> ${px(d.price)}</div>
+      ${isContract(d.ticker)?'<small class="warn">HYPERLIQUID · PERPETUAL CONTRACT</small>':""}
+      <div class="between"><div class="price"><span>${esc(isContract(d.ticker)?d.ticker.slice(3):d.ticker)}</span> ${px(d.price)}</div>
        <div class="right"><b class="${d.demo||older?"warn":"muted"}" style="font-size:11px">${esc(label)}</b><small>${d.demo?"Analyze for market data":older?"Older snapshot · 1m":"1m close · snapshot"}</small></div></div>
       <div class="metrics">${gauge("Long",d.long,up)}${gauge("Short",d.short,down)}<div><small>Alignment</small><b class="${long==="WAIT"?"warn":long==="LONG"?"up":"down"}">${esc(long)}</b></div></div>
     </div>
@@ -147,7 +150,7 @@ const Hosted=(()=>{
     <div class="strip insights">${["Plays","Timeframes","Zones","Cascade","Strategies"].map(n=>chip("tab",n,n,active===n)).join("")}</div>
     <div id="insights"></div>
     <p>${esc(d.source)} · ${d.demo?"Example data only":esc(new Date(d.asof).toLocaleString())} · Scores are model readings out of 100. They do not predict a win rate.</p>
-    <div class="tool-grid">${[["pressure","Volume pressure"],["gex","GEX & walls"],["inverse","Inverse chart"],["timeframes","Timeframes"]].map(([k,l])=>act("related",l,k)).join("")}</div>`
+    ${isContract(d.ticker)?'<p>These levels apply to the perpetual contract. Check its unit value in Plan. Enter a stock or spot ticker for the other research tools.</p>':`<div class="tool-grid">${[["pressure","Volume pressure"],["gex","GEX & walls"],["inverse","Inverse chart"],["timeframes","Timeframes"]].map(([k,l])=>act("related",l,k)).join("")}</div>`}`
   }
   function details(d){
     const r=rows(d), t=el("insights");
@@ -290,15 +293,24 @@ const Hosted=(()=>{
   async function renderWatch(){
     const symbols=prefs().watch,token=++watchEpoch, root=el("page-watch");
     root.innerHTML=`<div class="between"><h2>Watchlist</h2>${act("watchRefresh","Refresh")}</div><p>Tap a row to analyze. The star on Desk adds or removes a ticker.</p>
-      <form class="row65" id="watchForm"><input aria-label="Add ticker" class="symbol flex" name="symbol" placeholder="Ticker" required maxlength="24"><button class="primary">Add</button></form>
+      <form class="row65" id="watchForm"><input aria-label="Add ticker" class="symbol flex" name="symbol" placeholder="Ticker" required maxlength="58"><button class="primary">Add</button></form>
       ${symbols.map((s,i)=>`<button class="watch go" data-do="watchOpen" data-v="${esc(s)}"><b>${esc(s)}</b><div class="right flex" id="watch-${i}">Checking…</div></button>`).join("")}`;
     let next=0;
     async function worker(){
       while(next<symbols.length&&token===watchEpoch&&current()==="watch"){
         const i=next++,s=symbols[i];let text="Unavailable";
         try{
+          if(isContract(s)){
+            if(!contractFor(s))await loadMarkets();
+            const coin=contractFor(s);
+            if(coin){
+              const response=await api("/api/perps?coins="+encodeURIComponent(coin)), book=response.books[coin];
+              if(book&&!book.error)text=`<b>${px(book.mid)}</b><small>Perp mid · ${utc(book.timestamp)} UTC</small>`;
+            }
+          }else{
           const q=await api("/api/quote/"+encodeURIComponent(s));
           text=`<b>${px(q.price)}</b><small>${q.fallback_close?"Last close · ":q.stale?"Stale · ":""}${esc(q.source||"Quote")} ${q.timestamp?"· "+esc(tc(q.timestamp)):""}</small>`;
+          }
         }catch{}
         if(token===watchEpoch&&el("watch-"+i))el("watch-"+i).innerHTML=text;
       }
@@ -329,12 +341,15 @@ const Hosted=(()=>{
       table(["ETF","Close","15m low","15m high","Long","Short"],pair.map(d=>[d.ticker,px(d.price),px(d.low),px(d.high),f(d.long,1),f(d.short,1)]));
   }
   const perps=()=>prefs().perps;
-  function following(){
-    const t=prefs().ticker;
-    if(!perps().follow)return "";
+  function contractFor(t){
+    if(isContract(t)){
+      const val=t.slice(3);
+      return [...marketNames,...perps().pins,...regularPins,...Object.values(hlRef)].find(x=>x.toUpperCase()===val)||"";
+    }
     return hlRef[t]||({XAUUSD:"xyz:GOLD",SOXL:"xyz:SOXL",SOXS:"xyz:SOXS",ORCL:"xyz:ORCL",NVDA:"xyz:NVDA",SOFI:"para:SOFI"})[t]||
       (/-(USD|USDC|USDT)$/.test(t)&&marketNames.includes(t.split("-")[0])?t.split("-")[0]:"");
   }
+  function following(){return perps().follow?contractFor(prefs().ticker):""}
   function coins(){return [...new Set([following(),...perps().pins].filter(Boolean))].slice(0,5)}
   function feedView(){
     const strip=el("perpStrip"),p=perps();
@@ -343,15 +358,18 @@ const Hosted=(()=>{
     const now=serverAt+(Date.now()-stamp)/1000;
     const cards=coins().map(coin=>{
       const q=books[coin],error=!navigator.onLine?"Offline":feedError||q?.error||(!q?"Connecting…":(now-q.timestamp>20||now-q.timestamp< -5)?"Stale feed":"");
-      return `<div><i>PERP · ${esc(coin)}</i>${error?`<small>${esc(error)}</small>`:
-       `<br><b>${px(q.mid)}</b> <small style="display:inline">${utc(q.timestamp)} UTC</small><small>Bid ${px(q.bid)} · Ask ${px(q.ask)}</small>`}</div>`;
+      return `<button type="button" data-do="openContract" data-v="${esc(coin)}" aria-label="Chart ${esc(coin)} perpetual"><i>PERP · ${esc(coin)} ↗</i>${error?`<small>${esc(error)}</small>`:
+       `<br><b>${px(q.mid)}</b> <small style="display:inline">${utc(q.timestamp)} UTC</small><small>Bid ${px(q.bid)} · Ask ${px(q.ask)}</small>`}</button>`;
     }).join("");
+    const scroll=strip.firstElementChild?.scrollLeft||0;
     strip.innerHTML=`<div class="quote-strip">${cards||'<small>No matching contract. Tap Perps to pin one.</small>'}</div>`;
+    strip.firstElementChild.scrollLeft=scroll;
   }
   async function loadMarkets(){
     try{
       const r=await api("/api/perps/markets");
       marketNames=r.markets;hlRef=r.references;
+      if(perps().enabled)refreshFeed();
       if(el("perpList"))el("perpList").innerHTML=marketNames.map(n=>`<option value="${esc(n)}">`).join("");
       if(el("perpNote"))el("perpNote").textContent=marketNames.length+" public markets available.";
     }catch{if(el("perpNote"))el("perpNote").textContent="Directory unavailable. Existing pins still work."}
@@ -360,10 +378,10 @@ const Hosted=(()=>{
     const p=perps();
     modal("Hyperliquid",`<form id="perpForm">
      ${tick("enabled","Show perpetual quotes",p.enabled)}${tick("follow","Follow the Desk ticker",p.follow)}
-     <p>Public contract midpoints, separate from spot and stock prices. They can diverge when exchanges are closed. This strip never changes chart levels or sizing.</p>
+     <p>Public contract midpoints, separate from spot and stock prices. They can diverge when exchanges are closed. Charts use completed trades. Perpetual levels and saved plays stay separate from the underlying.</p>
      <h3>Pin up to four contracts</h3><div class="two">${[0,1,2,3].map(i=>`<label>Pin ${i+1}<input list="perpList" name="pin" autocomplete="off" placeholder="Optional" maxlength="55" value="${esc(p.pins[i]||"")}"></label>`).join("")}</div>
       <datalist id="perpList"></datalist><p id="perpNote">Checking active markets…</p>
-      <p>Swipe the strip to see more. Refreshes about every 5 seconds while open. Quotes older than 20 seconds are hidden. No wallet or key needed.</p><div id="perpErr" class="down"></div>${ok("Apply settings")}</form>`);
+      <p>Tap a quote to chart its perpetual contract separately. Swipe for more. Refreshes about every 5 seconds while open. Quotes older than 20 seconds are hidden. No wallet or key needed.</p><div id="perpErr" class="down"></div>${ok("Apply settings")}</form>`);
     loadMarkets();
   }
   async function refreshFeed(){
@@ -443,6 +461,7 @@ const Hosted=(()=>{
         else if(c.watch.length<25)c.watch.unshift(c.ticker);
         else {toast("Your watchlist holds up to 25 tickers.");return}
         saveState();renderDesk();break;
+      case "openContract":await analyze("HL:"+v);break;
       case "watchOpen":await analyze(v);break;
       case "watchRefresh":renderWatch();break;
       case "pairLoad":if(!button.disabled)renderPair(true);break;

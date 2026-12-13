@@ -548,6 +548,8 @@ def _download_bi5(url: str, path: Path, ttl: int, timeout: int = 15) -> bytes:
     except Exception:
         pass
     with _CACHE_LOCK:
+        if now < _MISS_CACHE.get("cooldown_until", 0):
+            return b""
         miss = _MISS_CACHE.get(url)
         if miss and now - miss <= min(max(ttl, 10), 300):
             return b""
@@ -564,6 +566,10 @@ def _download_bi5(url: str, path: Path, ttl: int, timeout: int = 15) -> bytes:
     if r.status_code != 200 or not r.content:
         with _CACHE_LOCK:
             _MISS_CACHE[url] = now
+            if r.status_code == 429:
+                wait = r.headers.get("Retry-After", "")
+                cooldown = max(60, int(wait)) if wait.isdigit() else 180
+                _MISS_CACHE["cooldown_until"] = max(time.time() + cooldown, _MISS_CACHE.get("cooldown_until", 0))
         return b""
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -1079,7 +1085,7 @@ def _xau_free_download(*, period="1mo", interval="1d", start=None, end=None, **k
         primary_error = "Dukascopy returned no bars"
     except Exception as exc:
         primary_error = f"Dukascopy {type(exc).__name__}: {exc}"
-    if False and tiingo_configured():
+    if tiingo_configured():
         try:
             df = _tiingo_fx_candles(period=period, interval=interval, start=start, end=end)
             if df is not None and not df.empty:

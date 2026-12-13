@@ -1,4 +1,4 @@
-const CACHE="swing-score-mobile-v65-render-1";
+const CACHE="swing-score-mobile-v65-render-2";
 const SHELL=["/","/assets/app.css","/assets/app.js","/assets/desk.css","/assets/desk.js","/assets/preview.json","/manifest.webmanifest","/assets/icon-192.png","/assets/icon-512.png"];
 self.addEventListener("install",event=>event.waitUntil((async()=>{
   const cache=await caches.open(CACHE);

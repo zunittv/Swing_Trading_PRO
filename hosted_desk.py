@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 from datetime import datetime
 import numpy as np
+import pandas as pd
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 import market_data
@@ -54,7 +55,7 @@ def primitives(v):
 
 
 class Research(BaseModel):
-    ticker: str = Field(min_length=1, max_length=28)
+    ticker: str = Field(min_length=1, max_length=58)
     entries: list[int] = Field(default_factory=lambda:[15,30,50,70], min_length=1, max_length=6)
     capture: int = Field(90, ge=5, le=125)
     buffer: float = Field(0.5, ge=0, le=3)
@@ -125,15 +126,55 @@ def make_snapshot(symbol, raw, params, *, demo=False):
         conversions=conversion_confluence(paths,aligned['tolerance'])[:12],strategies=scores))
 
 
+def contract_name(ticker):
+    """Resolve the explicit HL: prefix without changing the underlying spot ticker."""
+    name = ticker[3:].upper()
+    if not re.fullmatch(r'[A-Z0-9._:-]{1,55}', name):
+        raise HTTPException(422, "Choose a Hyperliquid perpetual from Perps.")
+    fixed = {coin.upper(): coin for coin in hl.REFERENCES.values()}
+    if name in fixed:
+        return fixed[name]
+    matches = [coin for coin in directory() if coin.upper() == name]
+    if len(matches) != 1:
+        raise HTTPException(422, "This contract is unavailable. Check the Perps directory.")
+    return matches[0]
+
+
+def contract_bars(coin):
+    end = int(time.time() // 60) * 60000
+    start = end - 2880 * 60000
+    payload = hl._info({"type":"candleSnapshot", "req":{
+        "coin":coin, "interval":"1m", "startTime":start, "endTime":end - 1}})
+    rows = []
+    for row in payload:
+        if row["s"] != coin or row["i"] != "1m":
+            raise ValueError("Unexpected contract or interval")
+        ts = int(row["t"])
+        if start <= ts < end and ts % 60000 == 0 and int(row["T"]) < end:
+            rows.append((ts, *(float(row[k]) for k in ("o","h","l","c","v"))))
+    bars = pd.DataFrame(rows, columns=["time","open","high","low","close","volume"])
+    bars.index = pd.to_datetime(bars.pop("time"), unit="ms", utc=True)
+    bars.attrs["data_source"] = f"Hyperliquid · {coin} perpetual · contract trades"
+    return bars
+
+
 def history(symbol):
+    if symbol.startswith("HL:"):
+        coin = contract_name(symbol)
+        try:
+            return remember(("hl-1m",coin), 30, lambda:contract_bars(coin))
+        except Exception:
+            raise HTTPException(503, "Perpetual candle history is unavailable. Try again shortly.")
     return remember(('1m',symbol),35,lambda:market_data.download(symbol,period='5d',interval='1m',
                                                                 progress=False,auto_adjust=False))
 
 
 @router.post('/desk')
 def desk(params:Research):
-    name=market_data.normalize_symbol(params.ticker)
-    if not re.fullmatch(r'[A-Z0-9^][A-Z0-9.^=_-]{0,23}',name) or name=='DEMO':
+    name = params.ticker.strip().upper()
+    if not name.startswith("HL:"):
+        name = market_data.normalize_symbol(name)
+    if (not name.startswith("HL:") and not re.fullmatch(r'[A-Z0-9^][A-Z0-9.^=_-]{0,23}',name)) or name=='DEMO':
         raise HTTPException(422,"Choose one market ticker.")
     if any(n<5 or n>95 for n in params.entries):
         raise HTTPException(422,"Use entry percentages from 5 to 95.")
@@ -144,6 +185,10 @@ def desk(params:Research):
         try:
             clean_bars(raw)
         except (ValueError,TypeError):
+            if name == "XAUUSD":
+                raise HTTPException(503,"Spot gold minute history is unavailable. Retry later or open the separate gold perpetual.")
+            if name.startswith("HL:"):
+                raise HTTPException(503,"Too few perpetual trades for a chart.")
             raise HTTPException(503,"No usable minute history. Try Data Health or another ticker.")
         return make_snapshot(name,raw,params)
     except HTTPException:

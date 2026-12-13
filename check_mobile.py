@@ -70,16 +70,20 @@ def main():
     print("Historical MACD capture: OK")
 
     provider=(BASE/"price_provider.py").read_text(encoding="utf-8")
-    sabio=(BASE/"sabio_manager.py").read_text(encoding="utf-8")
+    desk=(BASE/"web"/"assets"/"desk.js").read_text(encoding="utf-8")
     js=(BASE/"web"/"assets"/"app.js").read_text(encoding="utf-8")
     html=(BASE/"web"/"index.html").read_text(encoding="utf-8")
     assert "Manual only" in provider and "Prefer live; manual fallback" in provider
-    assert "analyze_symbol_scenarios" in sabio and "long_plan" in sabio and "short_plan" in sabio
-    assert "rManualPrice" in js and "Preferred" in js
-    print("V34 price/Sabio hooks: OK")
-
     source=(BASE/"server.py").read_text(encoding="utf-8")
-    for route in ["/api/health","/api/momentum","/api/risk/position","/api/sabio/analyze","/api/timeframes/analyze","/api/candle-volume/analyze","/api/candle-volume/live-rr","/api/candle-volume/pattern-live","/api/pressure/analyze","/api/exit/auto","/api/exit/manual","/api/pressure/cascade","/api/pressure/cascade-autofill","/api/pressure/cascade-backtest","/api/pressure/stack-tracker","/api/bounce/analyze","/api/bounce/market-stack","/api/inverse/chart","/api/gex/analyze","/api/macd/live-overlay","/api/macd/test","/api/macd/replay"]:
+    catalog=(BASE/"product_catalog.py").read_text(encoding="utf-8")
+    assert all("sabio" not in asset.lower() for asset in (html, js, desk, source, catalog))
+    assert "rManualPrice" in js
+    for page in ("risk", "exit"):
+        assert f'data-page="{page}"' in html and f'toolButton("{page}",' in js
+    assert '["saved","Saved plays"]' in desk
+    print("Mobile planning tools and manual price controls: OK")
+
+    for route in ["/api/health","/api/momentum","/api/risk/position","/api/timeframes/analyze","/api/candle-volume/analyze","/api/candle-volume/live-rr","/api/candle-volume/pattern-live","/api/pressure/analyze","/api/exit/auto","/api/exit/manual","/api/pressure/cascade","/api/pressure/cascade-autofill","/api/pressure/cascade-backtest","/api/pressure/stack-tracker","/api/bounce/analyze","/api/bounce/market-stack","/api/inverse/chart","/api/gex/analyze","/api/macd/live-overlay","/api/macd/test","/api/macd/replay"]:
         assert route in source
     print("API route hooks: OK")
 
@@ -162,7 +166,7 @@ def main():
     assert "Key terms / what the numbers mean" in js
     assert "Major Buyer Risk" in js and "Minor Seller Risk" in js
     assert "Down Flip" in js and "Pattern Score" in js
-    assert "swing-score-mobile-v65" in (BASE/"web"/"service-worker.js").read_text(encoding="utf-8")
+    assert "swing-score-mobile-v65.1" in (BASE/"web"/"service-worker.js").read_text(encoding="utf-8")
     print("V43 Pattern glossary / reading guide hooks: OK")
 
     assert "ZONE_SCHEMA_VERSION = 2" in volume

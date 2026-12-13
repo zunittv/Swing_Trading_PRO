@@ -17,7 +17,7 @@ WORKSPACES = {
     },
     "🧭 Plan": {
         "description": "Turn analysis into position size, drawdown limits and a deliberate exit plan.",
-        "tools": ["🛡️ Risk Manager", "🚪 EXIT Calculator", "🏦 Sabio Risk"],
+        "tools": ["🛡️ Risk Manager", "🚪 EXIT Calculator"],
     },
     "📚 Learn": {
         "description": "Understand every metric, workflow and assumption in plain language.",
@@ -41,7 +41,7 @@ TOOL_CATALOG = {
     },
     "⚡ Dashboard": {
         "title": "Dashboard",
-        "summary": "Monitor your watchlist, open-position drawdown and saved Sabio risk state from one place.",
+        "summary": "Monitor your watchlist and drawdown on open positions.",
         "best_for": ["Daily monitoring", "Fast watchlist triage", "Checking whether an open position needs attention"],
         "inputs": ["Watchlist", "Saved positions", "Live prices"],
         "outputs": ["Swing score", "MTF alignment", "GEX status", "Drawdown state"],
@@ -146,15 +146,6 @@ TOOL_CATALOG = {
         "outputs": ["Low/medium/high-risk exit suites", "Weighted sell ranges", "Manual allocation checks"],
         "workflow": ["Run auto suite", "Choose the scenario matching your tolerance", "Adjust manually if needed", "Re-run when structure materially changes"],
         "caution": "An exit plan should be updated when price structure or position size changes; stale allocations can misrepresent remaining risk.",
-    },
-    "🏦 Sabio Risk": {
-        "title": "Sabio Risk",
-        "summary": "Size leveraged trades around Sabio-style daily and trailing drawdown constraints before ranking setups.",
-        "best_for": ["Evaluation-account risk control", "Leverage-aware sizing", "Monitoring remaining drawdown buffer"],
-        "inputs": ["Account limits", "Instrument", "Leverage", "Entry/stop"],
-        "outputs": ["Safe size", "Margin use", "Drawdown buffer", "Ranked monitored setups"],
-        "workflow": ["Confirm account limits", "Build one trade plan", "Save monitored setups", "Do not let aggregate risk exceed the buffer"],
-        "caution": "Broker/evaluation rules can change. Verify current account rules independently before relying on stored limits.",
     },
     "📘 Guide": {
         "title": "Guide",
@@ -345,7 +336,6 @@ _TOOL_SETTING_PREFIXES = {
     "🧠 Context": ("macro_", "earnings_", "optimizer_"),
     "🛡️ Risk Manager": ("risk_manager_", "position_"),
     "🚪 EXIT Calculator": ("exit_calculator_",),
-    "🏦 Sabio Risk": ("sabio_",),
 }
 
 

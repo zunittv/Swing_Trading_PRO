@@ -22,7 +22,6 @@ from price_provider import resolve_current_price
 from market_data import normalize_symbol, data_route
 from inverse_chart import load_chart_frame, chart_payload, SUPPORTED_TIMEFRAMES as INVERSE_TIMEFRAMES
 from position_drawdown import calculate_trim_plan, calculate_buy_price_drawdown_scenario
-from sabio_manager import sabio_limits, analyze_symbol
 from gex_engine import analyze_naive_gex
 from volume_positioning import analyze_volume_positioning, simulate_stack_conversion_cascade, analyze_multitimeframe_stack_conversions, autofill_stack_cascade_standard, STACK_TIMEFRAMES
 from exit_calculator import build_auto_exit_suite, build_manual_exit_plan
@@ -45,7 +44,7 @@ from live_macd_overlay import analyze_live_macd_overlay, ALL_TIMEFRAMES as LIVE_
 BASE = Path(__file__).resolve().parent
 WEB = BASE / "web"
 _CREATED_FRONTEND_FILES = ensure_frontend(WEB)
-APP_VERSION = "65-render-desk"
+APP_VERSION = "65.1-render-desk"
 NY = "America/New_York"
 
 DEFAULT_SCANNER_CONFIG = {
@@ -161,26 +160,6 @@ class BuyPriceRequest(BaseModel):
     account_high_water_mark: float = Field(gt=0)
     max_trailing_drawdown_pct: float = Field(default=10, gt=0, le=100)
     drop_from_entry_pct: float = Field(default=10, ge=0, le=99)
-
-
-class SabioRequest(BaseModel):
-    sabio_symbol: str
-    yahoo_symbol: str | None = None
-    asset_class: str = "Stocks"
-    initial_balance: float = Field(default=20000, gt=0)
-    previous_day_closed_balance: float = Field(default=20000, gt=0)
-    closed_balance_hwm: float = Field(default=20000, gt=0)
-    current_balance: float = Field(default=20000, gt=0)
-    current_equity: float = Field(default=20000, gt=0)
-    daily_loss_pct: float = Field(default=5.0, gt=0, le=100)
-    trailing_drawdown_pct: float = Field(default=6.0, gt=0, le=100)
-    funded_post_payout: bool = False
-    desired_rr: float = Field(default=2.0, gt=0, le=10)
-    leverage_cap: float = Field(default=20.0, ge=1, le=100)
-    risk_buffer_per_trade_pct: float = Field(default=20.0, gt=0, le=100)
-    margin_use_pct: float = Field(default=20.0, gt=0, le=100)
-    manual_price: float = Field(default=0.0, ge=0)
-    price_mode: str = "Prefer live; manual fallback"
 
 
 class TimeframeRequest(BaseModel):
@@ -468,44 +447,6 @@ def risk_buy_price(req: BuyPriceRequest):
         ))
     except Exception as exc:
         raise HTTPException(400, f"Buy-price calculation failed: {type(exc).__name__}: {exc}")
-
-
-@app.post("/api/sabio/analyze")
-def sabio_analyze(req: SabioRequest):
-    try:
-        limits = sabio_limits(
-            req.initial_balance,
-            req.previous_day_closed_balance,
-            req.closed_balance_hwm,
-            req.current_balance,
-            req.current_equity,
-            req.daily_loss_pct,
-            req.trailing_drawdown_pct,
-            req.funded_post_payout,
-        )
-        symbol=req.yahoo_symbol or req.sabio_symbol
-        pinfo=resolve_current_price(
-            symbol, manual_price=req.manual_price, mode=req.price_mode, live_quote=None,
-            secrets={"tiingo_token": os.getenv("TIINGO_API_KEY", "").strip()}, cache_seconds=5,
-        )
-        if not pinfo.get("available") or (req.price_mode == "Live only" and pinfo.get("stale")):
-            raise RuntimeError(pinfo.get("note") or "No usable current price.")
-        plan = analyze_symbol(
-            {},
-            limits,
-            req.sabio_symbol,
-            symbol,
-            req.asset_class,
-            desired_rr=req.desired_rr,
-            user_leverage_cap=req.leverage_cap,
-            risk_buffer_per_trade_pct=req.risk_buffer_per_trade_pct,
-            margin_use_pct=req.margin_use_pct,
-            current_price_override=float(pinfo.get("price",0)),
-            current_price_source=str(pinfo.get("source","Current price")),
-        )
-        return {"limits": safe_json(limits), "price_info": safe_json(pinfo), "plan": safe_json(plan)}
-    except Exception as exc:
-        raise HTTPException(502, f"Sabio analysis failed: {type(exc).__name__}: {exc}")
 
 
 @app.post("/api/timeframes/analyze")

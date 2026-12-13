@@ -1,5 +1,5 @@
 {
-  "mobile_version": "V65",
+  "mobile_version": "V65.1",
   "desktop_core_version": "M26.12 research components and V64 mobile tools",
   "architecture": "hosted-pwa",
   "shared_core_files": [
@@ -8,7 +8,6 @@
     "pullback_scanner.py",
     "timeframe_engine.py",
     "trade_plan.py",
-    "sabio_manager.py",
     "macd_engine.py",
     "position_drawdown.py",
     "notifier.py",

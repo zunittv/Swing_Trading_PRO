@@ -36,16 +36,11 @@ const defaults={
   pressureCascadePresets:{},
   bounce:{ticker:"XAUUSD",timeframe:"5m",low:100,high:120,start:110,direction:"Auto from starting point",preset:"Balanced · Volume + Incentive",cascadeProfile:"",refreshStandard:false,cascadeTicker:"XAUUSD",showOptions:true},
   inverse:{ticker:"XAUUSD",timeframe:"5m",mode:"Recent window",period:"5d",extended:true,live:false,refresh:10,maxRows:300,start:"",end:""},
-  sabio:{
-    initial:20000,prev:20000,hwm:20000,balance:20000,equity:20000,
-    desiredRR:2,leverage:20,riskBufferPct:20,marginPct:20,priceMode:"Prefer live; manual fallback",manualPrice:0
-  },
-  sabioPlans:{},
   macdProfiles:{},
   activeMacdProfile:"",
   capturedMacdProfile:null,
   lastMacdReplay:null,
-  ui:{candle:"Snapshot",pressure:"Overview",exit:"Auto",bounce:"Market Stack",sabio:"Build Plan",macd:"Live",settings:"App"}
+  ui:{candle:"Snapshot",pressure:"Overview",exit:"Auto",bounce:"Market Stack",macd:"Live",settings:"App"}
 };
 
 function clone(v){return JSON.parse(JSON.stringify(v))}
@@ -214,7 +209,7 @@ async function health(){
 const PAGE_GROUP={
   home:"home",discover:"discover",momentum:"discover",macd:"discover",
   analyze:"analyze",timeframes:"analyze",gex:"analyze",candle:"analyze",pressure:"analyze",bounce:"analyze",inverse:"analyze",
-  plan:"plan",risk:"plan",exit:"plan",sabio:"plan",learn:"learn",system:"system",health:"system",settings:"system"
+  plan:"plan",risk:"plan",exit:"plan",learn:"learn",system:"system",health:"system",settings:"system"
 };
 function showPage(name){
   if(name!=="inverse" && inverseTimer){clearInterval(inverseTimer);inverseTimer=null;}
@@ -257,7 +252,7 @@ async function getMomentum(force=false){
   return momentumCache;
 }
 
-const MOBILE_TOOL_NAMES=new Set(["🏠 Start Here","⚡ Dashboard","🔎 Scanners","🎯 MACD Lab","📊 Timeframes","🧲 GEX","🧱 Volume Pressure","🟩🟥 Candle Volume","↕️ Bounce Ladder","🔃 Inverse Chart","🛡️ Risk Manager","🚪 EXIT Calculator","🏦 Sabio Risk","📘 Guide","🩺 Data Health","⚙️ Settings"]);
+const MOBILE_TOOL_NAMES=new Set(["🏠 Start Here","⚡ Dashboard","🔎 Scanners","🎯 MACD Lab","📊 Timeframes","🧲 GEX","🧱 Volume Pressure","🟩🟥 Candle Volume","↕️ Bounce Ladder","🔃 Inverse Chart","🛡️ Risk Manager","🚪 EXIT Calculator","📘 Guide","🩺 Data Health","⚙️ Settings"]);
 async function getProductCatalog(){
   if(productCatalog)return productCatalog;
   productCatalog=await api("/api/product/catalog");
@@ -295,7 +290,7 @@ function renderAnalyze(){
 }
 function renderPlan(){
   const el=get("page-plan");
-  el.innerHTML=`<h2>🧭 Plan</h2>${workspaceIntro("Turn analysis into a controlled trade","Position size, drawdown limits and exits should be planned after the structure is validated.")}<div class="tool-grid">${toolButton("risk","Risk / Drawdown","Protect account risk and manage an open position.")}${toolButton("exit","EXIT Calculator","Build staged exits from pressure and GEX structure.")}${toolButton("sabio","Sabio Risk","Leverage-aware sizing for daily/trailing drawdown limits.")}</div>`;
+  el.innerHTML=`<h2>🧭 Plan</h2>${workspaceIntro("Turn analysis into a controlled trade","Position size, drawdown limits and exits should be planned after the structure is validated.")}<div class="tool-grid">${toolButton("risk","Risk / Drawdown","Protect account risk and manage an open position.")}${toolButton("exit","EXIT Calculator","Build staged exits from pressure and GEX structure.")}</div>`;
   bindToolLaunchers(el);
 }
 async function renderLearn(){
@@ -346,8 +341,8 @@ async function renderHome(){
       <button id="homeApply" class="btn primary">Apply suggested fills</button>
     </div>
     <div class="tool-grid">${toolButton("discover","Discover","Find a candidate or exact momentum pattern.")}${toolButton("analyze","Analyze","Validate structure, pressure, options and bounce logic.")}${toolButton("plan","Plan","Size risk and build exits.")}${toolButton("health","Data Health","Verify the feed before debugging analysis.")}</div>
-    ${notice("The hosted scanner is shared, but your risk/Sabio/MACD/playbook settings remain private in this device's local storage.")}
-    <div id="homeMomentum">${card("Momentum","Loading…","")}</div><div id="homeRisk"></div><div id="homeSabio"></div>`;
+    ${notice("This device stores your risk, MACD and playbook settings.")}
+    <div id="homeMomentum">${card("Momentum","Loading…","")}</div><div id="homeRisk"></div>`;
   bindToolLaunchers(el);
   if(get("homeStrategy"))get("homeStrategy").onchange=()=>{const n=get("homeStrategy").value,p=(cat?.strategies||{})[n]||{};get("homeStrategyInfo").textContent=p.description||"";};
   if(get("homeApply"))get("homeApply").onclick=()=>{const n=get("homeStrategy").value,t=get("homeTicker").value.trim().toUpperCase()||"ORCL";applyMobileStrategy(n,t,cat);renderHome();};
@@ -374,9 +369,6 @@ async function renderHome(){
     riskHtml+=card(pos.ticker,`KEEP ${r.max_shares_allowed_to_remain} · SELL ${r.minimum_shares_to_sell}`,`${money(q.price,2)} · ${esc(q.source||"Price")} · DD left ${money(r.remaining_drawdown_budget)}`,r.minimum_shares_to_sell>0?"bad":"good");
   }catch(e){riskHtml+=card(pos.ticker,"Set/verify position inputs",e.message,"warn")}
   get("homeRisk").innerHTML=riskHtml;
-
-  const plans=Object.values(state.sabioPlans||{});
-  get("homeSabio").innerHTML=`<h3>Saved Sabio plans</h3>`+(plans.length?plans.slice(0,2).map(p=>card(p.sabio_symbol,`Preferred ${p.preferred_direction||p.direction}`,`Long ${num(p.long_score,0)}/100 · Short ${num(p.short_score,0)}/100`,p.preferred_direction&&p.preferred_direction!=="NEUTRAL"?"good":"warn")).join(""):card("Sabio","No saved plans","Analyze one from Plan → Sabio Risk"));
 }
 
 async function renderMomentum(){
@@ -1431,67 +1423,6 @@ async function analyzeBounceSaved(){
   }catch(e){bounceSavedHtml=notice(esc(e.message),"error");renderBounce()}finally{busy(b,false)}
 }
 
-function renderSabio(){
-  const s=state.sabio,el=get("page-sabio");
-  const view=((state.ui||{}).sabio)||"Build Plan";
-  el.innerHTML=`
-    <h2>🏦 Sabio Planner</h2>
-    ${subnav("sabio",["Build Plan","Saved Plans"],"Build Plan")}
-    <div class="subpanel ${view==="Build Plan"?"active":""}">${notice("Your browser sends inputs to the server for calculation. Saved plans stay on this device. Verify actual Sabio symbol/contract availability before trading.")}
-    ${field("sTicker","Sabio ticker","ORCL","text")}
-    ${field("sYahoo","Yahoo data ticker","ORCL","text")}
-    ${selectField("sClass","Asset class",["Stocks","ETFs","Forex","Crypto","Indices","Commodities"],"Stocks")}
-    ${selectField("sPriceMode","Current price source",["Prefer live; manual fallback","Live only","Manual only"],s.priceMode||"Prefer live; manual fallback")}
-    ${field("sManualPrice","Manual current price",s.manualPrice||0)}
-    <details open><summary>Account / risk</summary>
-      <div class="grid">
-        ${field("sInitial","Initial",s.initial)}${field("sPrev","Previous close balance",s.prev)}
-        ${field("sHwm","Closed-balance HWM",s.hwm)}${field("sEquity","Current equity",s.equity)}
-        ${field("sRR","Desired R:R",s.desiredRR)}${field("sLev","Leverage cap",s.leverage)}
-      </div>
-    </details>
-    ${button("sabioAnalyze","Build structured plan")}
-    <div id="sabioResult"></div></div>
-    <div class="subpanel ${view==="Saved Plans"?"active":""}"><h3>Saved on this device</h3><div id="sabioSaved"></div></div>`;
-  wireSubnav("sabio",renderSabio);
-  get("sabioAnalyze").onclick=analyzeSabio;
-  drawSabioSaved();
-}
-async function analyzeSabio(){
-  const b=get("sabioAnalyze");busy(b,true,"Analyzing…");
-  try{
-    Object.assign(state.sabio,{
-      initial:+get("sInitial").value,prev:+get("sPrev").value,hwm:+get("sHwm").value,equity:+get("sEquity").value,
-      balance:+get("sEquity").value,desiredRR:+get("sRR").value,leverage:+get("sLev").value,
-      priceMode:get("sPriceMode").value,manualPrice:+get("sManualPrice").value
-    });saveState();
-    const req={
-      sabio_symbol:get("sTicker").value.trim().toUpperCase(),yahoo_symbol:get("sYahoo").value.trim().toUpperCase(),
-      asset_class:get("sClass").value,initial_balance:state.sabio.initial,previous_day_closed_balance:state.sabio.prev,
-      closed_balance_hwm:state.sabio.hwm,current_balance:state.sabio.equity,current_equity:state.sabio.equity,
-      daily_loss_pct:5,trailing_drawdown_pct:6,desired_rr:state.sabio.desiredRR,leverage_cap:state.sabio.leverage,
-      risk_buffer_per_trade_pct:state.sabio.riskBufferPct,margin_use_pct:state.sabio.marginPct,
-      price_mode:state.sabio.priceMode,manual_price:state.sabio.manualPrice
-    };
-    const result=await api("/api/sabio/analyze",{method:"POST",body:JSON.stringify(req)});
-    const p=result.plan,l=result.limits;
-    state.sabioPlans[p.sabio_symbol]=p;saveState();
-    const lp=p.long_plan||{}, sp=p.short_plan||{};
-    const sideCard=(label,x)=>card(label,`${x.plan_status||""} · ${num(x.score,0)}/100 · ${num(x.rr,2)}R`,`Entry ${money(x.entry,2)} · Stop ${money(x.stop,2)} · T1 ${money(x.target1,2)} · Units ${x.proxy_units||0}`,x.plan_status==="ENTRY READY"?"good":((x.plan_status||"").includes("WAIT")||(x.plan_status||"").includes("WATCH"))?"warn":"bad")+
-      stats([["Entry",money(x.entry,2)],["Stop",money(x.stop,2)],["T1",money(x.target1,2)],["T2",money(x.target2,2)],["Units",x.proxy_units||0],["Risk",money(x.risk_at_stop)]]);
-    get("sabioResult").innerHTML=
-      card(`${p.sabio_symbol} · Preferred ${p.preferred_direction||p.direction}`,p.recommendation||"",`Price ${money(p.price,2)} · ${(result.price_info&&result.price_info.source)||p.current_price_source||"market data"} · Long ${num(p.long_score,0)}/100 · Short ${num(p.short_score,0)}/100 · DD left ${money(l.usable_risk_buffer)}`,p.preferred_direction&&p.preferred_direction!=="NEUTRAL"?"good":"warn")+
-      sideCard("🟢 LONG",lp)+sideCard("🔴 SHORT",sp)+
-      `<details><summary>Shared technical context</summary><div class="details small">RSI ${num(p.rsi14,1)} · ADX ${num(p.adx,1)} · MACD ${num(p.macd,4)} · Hist ${num(p.macd_hist,4)}<br>Long: ${esc(lp.entry_note||"")}<br>Short: ${esc(sp.entry_note||"")}</div></details>`;
-    drawSabioSaved();
-  }catch(e){get("sabioResult").innerHTML=notice(esc(e.message),"error")}finally{busy(b,false)}
-}
-function drawSabioSaved(){
-  const el=get("sabioSaved");if(!el)return;
-  const plans=Object.values(state.sabioPlans||{});
-  el.innerHTML=plans.length?plans.map(p=>card(p.sabio_symbol,`Preferred ${p.preferred_direction||p.direction}`,`Long ${num(p.long_score,0)}/100 · Short ${num(p.short_score,0)}/100`,p.preferred_direction&&p.preferred_direction!=="NEUTRAL"?"good":"warn")).join(""):notice("No saved plans yet.");
-}
-
 async function ensureDefaultMacd(){
   if(!state.macdProfiles.Default){
     try{state.macdProfiles.Default=await api("/api/macd/default-profile");saveState()}catch{}
@@ -1644,7 +1575,7 @@ function renderSettings(){
   let body="";
   if(view==="App"){
     body=`
-      ${notice("<b>No PC is required once this app is deployed.</b><br>Market calculations run on the hosted server. Personal account/risk/Sabio/MACD settings in this build are stored in this browser/PWA's local storage.")}
+      ${notice("<b>No PC is required once this app is deployed.</b><br>Market calculations run on the hosted server. This device stores your account, risk and MACD settings.")}
       <div class="card">
         <div class="kicker">Install</div><div class="main">Add to Home Screen</div>
         <div class="sub">Android/Chrome: use Install app. iPhone/Safari: Share → Add to Home Screen. Once installed it opens like an app.</div>
@@ -1694,7 +1625,6 @@ function renderPage(name){
   else if(name==="exit")renderExit();
   else if(name==="bounce")renderBounce();
   else if(name==="inverse")renderInverse();
-  else if(name==="sabio")renderSabio();
   else if(name==="macd")renderMacd();
   else renderSettings();
 }

@@ -283,9 +283,9 @@ const Hosted=(()=>{
   function renderTools(){
     const sections={
       "Research":[["home","Strategy center"],["momentum","Momentum"],["timeframes","Timeframes"],["macd","MACD Lab"],["pressure","Volume pressure"],["candle","Candle volume"],["bounce","Bounce ladder"],["inverse","Inverse chart"],["gex","GEX & walls"],["pair","SOXL / SOXS"]],
-      "Planning":[["risk","Risk & positions"],["exit","Exit calculator"],["sabio","Sabio plans"],["saved","Saved plays"]],
+      "Planning":[["risk","Risk & positions"],["exit","Exit calculator"],["saved","Saved plays"]],
       "Device":[["health","Data Health"],["learn","Tool guide"],["settings","Settings"],["backup","Backup & restore"]]};
-    el("page-tools").innerHTML='<h2>Tools</h2>'+Object.entries(sections).map(([title,links])=>`<h3>${title}</h3><div class="tool-grid">${links.map(([p,l])=>p==="backup"?act("backup",l):nav(p,l)).join("")}</div>`).join("")+`<div class="panel"><b>Hosted mobile · V65</b><p id="versionInfo">${esc(el("apiHealth").title)}</p>${act("installInfo","Install on Android")} ${act("checkUpdate","Check for update")}</div>`;
+    el("page-tools").innerHTML='<h2>Tools</h2>'+Object.entries(sections).map(([title,links])=>`<h3>${title}</h3><div class="tool-grid">${links.map(([p,l])=>p==="backup"?act("backup",l):nav(p,l)).join("")}</div>`).join("")+`<div class="panel"><b>Hosted mobile · V65.1</b><p id="versionInfo">${esc(el("apiHealth").title)}</p>${act("installInfo","Install on Android")} ${act("checkUpdate","Check for update")}</div>`;
   }
 
 
@@ -407,7 +407,7 @@ const Hosted=(()=>{
     bulb.title=data?.ok?"Online · "+data.version:"Waiting for Render. Check your connection or retry shortly.";
     bulb.setAttribute("aria-label",bulb.title);
     if(el("versionInfo"))el("versionInfo").textContent=bulb.title;
-    if(data?.ok&&data.version!=="65-render-desk")updateBanner();
+    if(data?.ok&&data.version!=="65.1-render-desk")updateBanner();
   }
   function updateBanner(){
     const box=el("updateBox");

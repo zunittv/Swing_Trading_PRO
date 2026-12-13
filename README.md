@@ -1,178 +1,24 @@
-# Swing Score Pro Mobile Standalone V33
+# Swing Score Pro Mobile V65
 
-This folder is intentionally separate from the Windows/Desktop application.
+[Open the hosted app](https://swing-trading-pro.onrender.com/) on a phone. Render runs the data and analysis service, so the PC can stay off.
 
-It is designed to become a **hosted Progressive Web App (PWA)**:
+## Android
 
-- no home PC needs to remain running after deployment
-- works on Android and iPhone
-- users receive one HTTPS web address
-- Android users can choose **Install app**
-- iPhone users can choose **Share → Add to Home Screen**
-- the installed PWA opens in its own app-style window
+Open the link in Chrome and choose **⋮ → Add to Home screen → Install**. If you already installed this address, reopen it while online and reload if prompted. Look for **V65** in the header or under **Tools**.
 
-## Why this is separate
+The V33 settings key and app identity are preserved. **Tools → Backup & restore → Export settings JSON** saves a local copy of preferences, saved levels and profiles. Keep exported files private. Clearing site data can delete local work. A PC Wi-Fi installation and a Render installation have separate storage.
 
-The Desktop app is a single-user local workstation.
+## Desk
 
-A public/mobile app cannot safely reuse one shared `config.json`, because every
-visitor would otherwise see the same account balance, positions, Sabio plans
-and MACD settings.
+- Opening the app online requests the last selected ticker. Tap **Analyze** to refresh. Check the snapshot time and data source before interpreting the chart. The synthetic example is available separately if history is unavailable.
+- Use **Compare plays** to display up to six scenarios on one price scale. Each column marks an entry, stop and target. Tap columns and candles to inspect them. **Save** records selected levels on this device. Compare up to four saved plays with current ones using the same ticker.
+- **Plan** sets the unit value, risk per scenario, entry percentages, stop buffer, target capture and minimum reward to risk. Each setup uses a separate budget. Sizing excludes fees and slippage. Check actual contract rules and increments.
+- Use **Layers** for moving averages, volume, entry guides and pressure zones. The tabs below the chart compare intervals, modeled zones, cascades and strategy fit. Missing inputs stay blank.
+- Turn on **Perps** to see public Hyperliquid perpetual bid, ask and midpoint references. Pin up to four contracts and follow supported symbols. Quotes refresh about every five seconds while visible. A stale or unavailable quote shows a status instead of a price. The ticker chart and sizing continue to use their own data. Weekend contract prices can differ from the underlying market.
+- Use **Tools** for SOXL / SOXS comparison, MACD, volume pressure, candles, GEX, inverse charts, position risk, exits, Sabio, data health and backup.
 
-The standalone mobile architecture therefore separates data:
+## Data and availability
 
-### Hosted server
+Saved plays and the installed interface can be viewed offline after a successful online load. New analysis and quotes need internet and a responding provider. A sleeping host can delay startup. Chart levels and scores are estimates based on observed bars. They cannot reveal actual stop orders or predict a win rate. This is a research app with no brokerage execution.
 
-The server performs market calculations:
-
-- Yahoo quote retrieval
-- Early Momentum Top 5
-- whole-account drawdown math
-- buy-price KEEP/TRIM math
-- Sabio structured plans
-- MACD profile tests
-- historical MACD replay
-- historical pattern capture
-
-### Each user's phone
-
-Private settings are stored in the installed PWA's local device storage:
-
-- account total / HWM
-- selected DD %
-- position ticker / shares / average entry
-- pullback rules
-- Sabio account inputs
-- saved Sabio plans
-- saved MACD profiles
-- captured historical MACD profiles
-
-The Settings screen includes **Export settings JSON** so users can back up or
-move their private settings to another phone.
-
-Clearing browser/app storage will remove locally stored settings unless they
-were exported first.
-
-## Current mobile screens
-
-- Home
-- Early Momentum
-- Open Position Drawdown
-- Sabio Planner
-- MACD Lab
-- Settings / backup / install help
-
-## Deploying so no PC is required
-
-The folder contains:
-
-- `Dockerfile`
-- `render.yaml`
-- `server.py`
-- `requirements.txt`
-
-A cloud web service runs the Python backend continuously.
-
-### Basic deployment flow
-
-1. Create a GitHub repository.
-2. Upload the contents of this folder.
-3. Create a web service at a Docker-compatible host such as Render.
-4. Connect the GitHub repository.
-5. Deploy.
-6. The host supplies an HTTPS URL such as:
-   `https://your-app-name.example-host.com`
-7. Share that URL.
-8. Users open it on their phone and install the PWA.
-
-The app must be hosted with HTTPS for normal PWA installation/service-worker
-behavior outside localhost.
-
-## Public deployment notes
-
-This starter release deliberately does **not** store users' private trading
-settings on the server and therefore does not require user accounts.
-
-That makes the first public version simpler and safer, but it also means:
-
-- settings do not automatically sync between two phones
-- deleting local app/browser data deletes settings
-- no server-side watchlist/account backup exists yet
-
-A later version can add opt-in accounts/cloud sync.
-
-## Updating Desktop and this standalone Mobile app together
-
-This folder contains:
-
-`sync_from_desktop.py`
-
-When a new Desktop release changes a shared calculation engine, run:
-
-`python sync_from_desktop.py <Desktop V33 folder-or-zip> V33`
-
-It updates only the shared core modules:
-
-- swing_engine.py
-- scanner_engine.py
-- pullback_scanner.py
-- timeframe_engine.py
-- trade_plan.py
-- sabio_manager.py
-- macd_engine.py
-- position_drawdown.py
-- notifier.py
-
-It does **not** overwrite:
-
-- the PWA interface
-- server.py
-- Dockerfile
-- deployment files
-- local-device storage behavior
-
-For releases where the mobile UI/server itself changes, publish a matching new
-Mobile Standalone folder at the same time.
-
-Recommended release convention:
-
-- `Swing_Score_Pro_V33.zip`
-- `Swing_Score_Pro_Mobile_Standalone_V33.zip`
-
-That keeps both editions on the same calculation-engine version.
-
-## Easy downloading vs app stores
-
-A PWA is the easiest initial distribution method because a user installs it
-directly from the shared URL without downloading an APK manually.
-
-It does **not** initially require Google Play or Apple's App Store.
-
-If you later want store distribution, this PWA can be wrapped into an Android/
-iOS shell (for example with Capacitor) and submitted to the stores. Store
-submission introduces developer-account, signing, review and privacy-policy
-requirements.
-
-## Research-only note
-
-Swing Score Pro is a research/education tool. Market data can be delayed,
-incomplete or unavailable, and users should verify live prices, broker/prop-firm
-contract specifications and risk rules before execution.
-
-
-## V33 upload-hardening fix
-
-V33 fixes the Render deployment failure:
-
-`RuntimeError: Directory '/app/web/assets' does not exist`
-
-The mobile PWA frontend is now also embedded in `frontend_bundle.py`.
-At server startup, missing files under `web/` are automatically recreated
-before FastAPI mounts `/assets`.
-
-The Docker build also verifies that `web/assets/app.js` and `app.css` exist.
-This makes GitHub browser uploads much harder to break if a nested frontend
-folder is accidentally omitted.
-
-You should still upload the complete repository, including `web/`, because
-those files remain the normal source. The embedded bundle is a recovery layer.
+Preferences and saved research live in this browser. The hosted API receives ticker requests and the inputs required by the calculators you use. There is no cross-device sync or authenticated private workspace. Keep tokens and account credentials out of the repository and browser. See [deployment notes](DEPLOY_MOBILE.txt) for local tests and rollout.

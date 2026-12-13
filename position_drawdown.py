@@ -10,7 +10,7 @@ import time
 
 import numpy as np
 import pandas as pd
-import yfinance as yf
+import market_data as yf
 
 NY = ZoneInfo("America/New_York")
 BASE = Path(__file__).resolve().parent
@@ -258,6 +258,101 @@ def calculate_buy_price_drawdown_scenario(
         "projected_total_account_drawdown": round(projected_total_account_drawdown, 2),
         "projected_account_dd_pct": round(projected_account_dd_pct, 3),
         "level_breached": bool(level_breached),
+    }
+
+
+def calculate_independent_stop_scenario(
+    shares_held: float,
+    average_cost: float,
+    current_price: float,
+    stop_price: float,
+    account_total: float,
+    account_high_water_mark: float,
+    max_trailing_drawdown_pct: float,
+    *,
+    scenario_name: str = "Scenario",
+    stop_source: str = "selected level",
+    active: bool = True,
+) -> dict:
+    """Evaluate one protective-price scenario by itself.
+
+    Unlike ``calculate_trim_plan`` this helper never compares the supplied stop
+    with any other pullback rule.  It is intended for UI scenario analysis where
+    the user needs to see the KEEP/TRIM result for each slider independently.
+    The selected account trailing-drawdown budget remains the common constraint.
+    """
+    shares = max(0, int(math.floor(float(shares_held))))
+    avg = max(0.0, float(average_cost))
+    current = max(0.0, float(current_price))
+    stop = max(0.0, float(stop_price or 0.0))
+
+    acct = _account_drawdown_budget(
+        account_total,
+        account_high_water_mark,
+        max_trailing_drawdown_pct,
+    )
+
+    valid = bool(active and stop > 0 and current > 0)
+    stop_breached = bool(valid and current <= stop)
+    risk_per_share = max(0.0, current - stop) if valid else 0.0
+
+    if shares <= 0:
+        keep = 0
+    elif not valid:
+        keep = shares
+    elif acct["already_over_drawdown"] or stop_breached:
+        keep = 0
+    elif risk_per_share <= 0:
+        keep = shares
+    else:
+        keep = min(
+            shares,
+            max(0, int(math.floor(acct["remaining_drawdown_budget"] / risk_per_share))),
+        )
+
+    trim = max(0, shares - keep)
+    projected_additional_loss = keep * risk_per_share
+    projected_total_drawdown = acct["current_drawdown"] + projected_additional_loss
+    projected_drawdown_pct = (
+        projected_total_drawdown / acct["account_hwm"] * 100.0
+        if acct["account_hwm"] > 0 else 0.0
+    )
+
+    if not valid:
+        status = "SCENARIO INACTIVE"
+        action = "This scenario does not currently produce a usable protective level."
+    elif acct["already_over_drawdown"]:
+        status = "ACCOUNT TRAILING DRAWDOWN ALREADY EXCEEDED"
+        action = "The account is already beyond the selected trailing-drawdown budget."
+    elif stop_breached:
+        status = "SCENARIO LEVEL ALREADY BREACHED"
+        action = "The selected scenario level is at or above the current price, so the condition has already triggered."
+    elif trim > 0:
+        status = "TRIM REQUIRED FOR THIS SCENARIO"
+        action = f"Trim at least {trim:,} share(s) for this scenario so no more than {keep:,} remain exposed."
+    else:
+        status = "FULL POSITION FITS THIS SCENARIO"
+        action = "The current share count fits inside the remaining account drawdown room for this scenario."
+
+    return {
+        **{k: round(v, 6) if isinstance(v, float) else v for k, v in acct.items()},
+        "scenario_name": str(scenario_name),
+        "stop_source": str(stop_source),
+        "active": bool(valid),
+        "shares_held": int(shares),
+        "average_cost": round(avg, 6),
+        "current_price": round(current, 6),
+        "stop_price": round(stop, 6),
+        "risk_per_share": round(risk_per_share, 6),
+        "max_shares_allowed_to_remain": int(keep),
+        "minimum_shares_to_sell": int(trim),
+        "cash_released_by_trim": round(trim * current, 2),
+        "projected_additional_loss_at_stop": round(projected_additional_loss, 2),
+        "projected_total_drawdown_at_stop": round(projected_total_drawdown, 2),
+        "projected_drawdown_pct_at_stop": round(projected_drawdown_pct, 3),
+        "stop_breached": bool(stop_breached),
+        "status": status,
+        "action": action,
     }
 
 

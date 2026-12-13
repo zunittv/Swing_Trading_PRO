@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
-import yfinance as yf
+import market_data as yf
 
 from swing_engine import _adx, _atr, _flat, _rsi, analyze_ticker
 
@@ -299,14 +299,29 @@ def _score_frame(df: pd.DataFrame, timeframe: str, coverage: str) -> TimeframeRe
     rvol = completed_volume / avg_vol20 if avg_vol20 > 0 else 0.0
 
     prior = x.iloc[-21:-1] if len(x) >= 21 else x.iloc[:-1]
-    support20 = _safe_float(prior["Low"].min(), live_price)
-    resistance20 = _safe_float(prior["High"].max(), live_price)
 
     atr = _safe_float(last["ATR14"])
+    # Use the nearest *credible* support/resistance rather than blindly taking
+    # the 20-bar extremes. Ancient extremes can make major-timeframe R:R
+    # meaningless even though the math remains formally positive.
+    tf_risk_mult = {"1m": 5.0, "15m": 4.5, "30m": 4.2, "1h": 3.2, "4h": 3.6, "1D": 4.2, "1W": 5.0}.get(timeframe, 4.0)
+    tf_pct_cap = {"1m": .03, "15m": .05, "30m": .06, "1h": .085, "4h": .13, "1D": .22, "1W": .30}.get(timeframe, .10)
+    max_struct_dist = min(max(atr * tf_risk_mult, live_price * .003), live_price * tf_pct_cap) if live_price > 0 else atr * tf_risk_mult
+    lows = pd.to_numeric(prior.get("Low"), errors="coerce").dropna().astype(float) if not prior.empty else pd.Series(dtype=float)
+    highs = pd.to_numeric(prior.get("High"), errors="coerce").dropna().astype(float) if not prior.empty else pd.Series(dtype=float)
+    support_candidates = [v for v in lows.tolist() if 0 < v < live_price and (live_price-v) <= max_struct_dist]
+    resistance_candidates = [v for v in highs.tolist() if v > live_price and (v-live_price) <= max_struct_dist * 1.5]
+    support20 = max(support_candidates) if support_candidates else _safe_float(prior["Low"].min(), live_price)
+    resistance20 = min(resistance_candidates) if resistance_candidates else _safe_float(prior["High"].max(), live_price)
+
     stop = support20 - 0.25 * atr
-    risk = max(0.01, live_price - stop)
-    reward = max(0.0, resistance20 - live_price)
-    rr = reward / risk if risk > 0 else 0.0
+    raw_risk = live_price - stop
+    risk = raw_risk if raw_risk > 0 and raw_risk <= max_struct_dist * 1.25 else 0.0
+    reward = resistance20 - live_price if resistance20 > live_price else 0.0
+    rr = reward / risk if risk > 0 and reward > 0 else 0.0
+    # Keep the displayed value useful as a location metric rather than allowing
+    # an outlier resistance to create a huge, false sense of precision.
+    rr = min(rr, 10.0)
 
     short = 0.0
     short += 0.75 if live_price > _safe_float(last["EMA20"]) else 0
@@ -467,9 +482,18 @@ def analyze_timeframes(
     ticker: str,
     config: dict | None = None,
     secrets: dict | None = None,
+    current_price_override: float | None = None,
+    current_price_source: str | None = None,
 ) -> MultiTimeframeResult:
-    config = config or {}
+    config = dict(config or {})
     ticker = ticker.upper().strip()
+    try:
+        override = float(current_price_override or 0)
+    except Exception:
+        override = 0.0
+    if override > 0:
+        config["current_price_override"] = override
+        config["current_price_source_override"] = str(current_price_source or "Manual/current-price override")
 
     base = analyze_ticker(ticker, config=config, secrets=secrets)
 

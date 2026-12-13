@@ -10,7 +10,7 @@ import time
 
 import numpy as np
 import pandas as pd
-import yfinance as yf
+import market_data as yf
 
 NY = ZoneInfo("America/New_York")
 BASE = Path(__file__).resolve().parent
@@ -40,7 +40,7 @@ FOREX = [
     "NZD/JPY","EUR/NOK","CHF/NOK","EUR/ZAR","NOK/JPY","NZD/CHF"
 ]
 COMMODITIES = [
-    _entry("XAU/USD","GC=F","Commodities"),
+    _entry("XAU/USD","XAUUSD","Commodities"),
     _entry("UKO/USD","BZ=F","Commodities"),
     _entry("USO/USD","CL=F","Commodities"),
 ]
@@ -225,8 +225,18 @@ def _adx(x,n=14):
     return dx.ewm(alpha=1/n,adjust=False).mean(),pdi.fillna(0),mdi.fillna(0)
 
 
-def _score_frame(x: pd.DataFrame, asset_class: str, desired_rr: float = 2.0) -> dict | None:
+def _score_frame(x: pd.DataFrame, asset_class: str, desired_rr: float = 2.0, price_override: float | None = None) -> dict | None:
     if len(x)<80: return None
+    x=x.copy()
+    try:
+        override=float(price_override or 0)
+    except Exception:
+        override=0.0
+    if override>0:
+        pos=x.index[-1]
+        x.loc[pos,"Close"]=override
+        x.loc[pos,"High"]=max(float(x.loc[pos,"High"]),override)
+        x.loc[pos,"Low"]=min(float(x.loc[pos,"Low"]),override)
     c=x["Close"].astype(float); price=float(c.iloc[-1]);
     e20=c.ewm(span=20,adjust=False).mean(); e50=c.ewm(span=50,adjust=False).mean(); e200=c.ewm(span=200,adjust=False).mean()
     macd=e20*0  # preserve index
@@ -311,7 +321,123 @@ def _normalize_asset_class(asset_class: str) -> str:
     return aliases.get(value, value)
 
 
-def analyze_symbol(
+
+def _build_directional_plan(
+    result: dict,
+    direction: str,
+    account: dict,
+    asset_class: str,
+    config: dict,
+    desired_rr: float,
+    user_leverage_cap: float,
+    risk_buffer_per_trade_pct: float,
+    margin_use_pct: float,
+) -> dict:
+    """Build an independently sized LONG or SHORT scenario from one technical snapshot."""
+    direction = str(direction).upper()
+    if direction not in ("LONG", "SHORT"):
+        raise ValueError("direction must be LONG or SHORT")
+
+    price = float(result.get("price", 0))
+    atr = max(0.0, float(result.get("atr", 0)))
+    support = float(result.get("support", 0))
+    resistance = float(result.get("resistance", 0))
+    ema20 = float(result.get("ema20", price) or price)
+    score = float(result.get("long_score" if direction == "LONG" else "short_score", 0))
+
+    if direction == "LONG":
+        entry = max(support + 0.15 * atr, min(price, ema20))
+        stop = max(0.0, support - 0.30 * atr)
+        structural_target = resistance
+        risk_unit = max(0.0, entry - stop)
+        desired_target = entry + max(0.0, float(desired_rr)) * risk_unit
+        one_r_target = entry + risk_unit
+        entry_low = max(0.0, min(entry, price) - 0.15 * atr)
+        entry_high = max(entry_low, entry + 0.10 * atr)
+        t1 = structural_target if structural_target > entry else one_r_target
+        t2 = max(t1, desired_target)
+        rr = (t1 - entry) / risk_unit if risk_unit > 0 and t1 > entry else 0.0
+        invalidation = f"Daily close below approximately {stop:.5f} invalidates the planned long structure."
+        entry_note = (
+            "Prefer a hold/reclaim of support inside the entry zone. Avoid chasing materially above the zone; "
+            "a higher entry increases stop distance and reduces reward/risk."
+        )
+    else:
+        entry = min(resistance - 0.15 * atr, max(price, ema20))
+        stop = resistance + 0.30 * atr
+        structural_target = support
+        risk_unit = max(0.0, stop - entry)
+        desired_target = entry - max(0.0, float(desired_rr)) * risk_unit
+        one_r_target = entry - risk_unit
+        entry_low = min(entry, entry - 0.10 * atr)
+        entry_high = max(entry, price) + 0.15 * atr
+        t1 = structural_target if 0 < structural_target < entry else one_r_target
+        t2 = min(t1, desired_target) if desired_target > 0 else t1
+        rr = (entry - t1) / risk_unit if risk_unit > 0 and 0 < t1 < entry else 0.0
+        invalidation = f"Daily close above approximately {stop:.5f} invalidates the planned short structure."
+        entry_note = (
+            "Prefer resistance to hold and downside momentum to confirm inside the entry zone. Avoid chasing "
+            "materially below the zone; a lower short entry increases stop distance and reduces reward/risk."
+        )
+
+    lev = effective_leverage(asset_class, user_leverage_cap, config.get("sabio_leverage_overrides"))
+    buffer = max(0.0, float(account.get("usable_risk_buffer", 0)))
+    trade_risk = max(0.0, buffer * max(0.0, float(risk_buffer_per_trade_pct)) / 100.0)
+    equity = max(0.0, float(account.get("current_equity", 0)))
+    risk_units = math.floor(trade_risk / risk_unit) if risk_unit > 0 else 0
+    max_notional = equity * lev * max(0.0, float(margin_use_pct)) / 100.0
+    leverage_units = math.floor(max_notional / entry) if entry > 0 else 0
+    units = max(0, min(risk_units, leverage_units))
+    risk_at_stop = units * risk_unit
+    notional = units * entry
+    margin = notional / lev if lev > 0 else 0.0
+    risk_equity_pct = (risk_at_stop / equity * 100.0) if equity > 0 else 0.0
+    desired_rr_met = rr >= float(desired_rr)
+
+    if units <= 0:
+        plan_status = "NO SIZE AVAILABLE"
+    elif score >= 78 and desired_rr_met:
+        plan_status = "ENTRY READY"
+    elif score >= 68 and desired_rr_met:
+        plan_status = "WATCH / NEAR ENTRY"
+    elif not desired_rr_met:
+        plan_status = "WAIT — R:R BELOW TARGET"
+    elif score >= 58:
+        plan_status = "WAIT FOR CONFIRMATION"
+    else:
+        plan_status = "PASS"
+
+    return {
+        "direction": direction,
+        "score": round(score, 1),
+        "plan_status": plan_status,
+        "entry": round(entry, 6),
+        "entry_low": round(entry_low, 6),
+        "entry_high": round(entry_high, 6),
+        "stop": round(stop, 6),
+        "risk_per_unit": round(risk_unit, 6),
+        "target": round(t1, 6),
+        "target1": round(t1, 6),
+        "target2": round(t2, 6),
+        "desired_rr_target": round(desired_target, 6),
+        "rr": round(rr, 2),
+        "desired_rr": round(float(desired_rr), 2),
+        "desired_rr_met": bool(desired_rr_met),
+        "effective_leverage": round(lev, 2),
+        "trade_risk_budget": round(trade_risk, 2),
+        "proxy_units": int(units),
+        "risk_at_stop": round(risk_at_stop, 2),
+        "risk_equity_pct": round(risk_equity_pct, 3),
+        "position_notional": round(notional, 2),
+        "approx_margin": round(margin, 2),
+        "remaining_buffer_after_stop": round(max(0.0, buffer - risk_at_stop), 2),
+        "entry_note": entry_note,
+        "invalidation_note": invalidation,
+        "unit_note": "Shares/units proxy; verify Sabio contract multiplier, lot size, spread and symbol availability in Traderoom.",
+    }
+
+
+def analyze_symbol_scenarios(
     config: dict,
     account: dict,
     sabio_symbol: str,
@@ -321,13 +447,10 @@ def analyze_symbol(
     user_leverage_cap: float = 20.0,
     risk_buffer_per_trade_pct: float = 20.0,
     margin_use_pct: float = 20.0,
+    current_price_override: float | None = None,
+    current_price_source: str | None = None,
 ) -> dict:
-    """
-    Analyze one requested Sabio/custom symbol and return a risk-constrained
-    structured trade plan. The Yahoo symbol is a market-data proxy; the user
-    must still verify that the instrument and contract size are available in
-    their live Sabio Traderoom.
-    """
+    """Return independently evaluated LONG and SHORT plans plus the preferred bias."""
     sabio_symbol = str(sabio_symbol or "").strip()
     yahoo_symbol = str(yahoo_symbol or sabio_symbol).strip()
     asset_class = _normalize_asset_class(asset_class)
@@ -347,80 +470,31 @@ def analyze_symbol(
         raise RuntimeError(f"{yahoo_symbol}: market-data request failed: {type(exc).__name__}: {exc}")
 
     frame = _flat(frame, yahoo_symbol)
-    result = _score_frame(frame, asset_class, desired_rr)
+    result = _score_frame(frame, asset_class, desired_rr, price_override=current_price_override)
     if result is None:
         raise RuntimeError(f"{yahoo_symbol}: not enough usable daily history for the Sabio trade plan.")
 
-    lev = effective_leverage(asset_class, user_leverage_cap, config.get("sabio_leverage_overrides"))
-    buffer = max(0.0, float(account.get("usable_risk_buffer", 0)))
-    trade_risk = max(0.0, buffer * max(0.0, float(risk_buffer_per_trade_pct)) / 100.0)
-    equity = max(0.0, float(account.get("current_equity", 0)))
+    long_plan = _build_directional_plan(
+        result, "LONG", account, asset_class, config, desired_rr,
+        user_leverage_cap, risk_buffer_per_trade_pct, margin_use_pct,
+    )
+    short_plan = _build_directional_plan(
+        result, "SHORT", account, asset_class, config, desired_rr,
+        user_leverage_cap, risk_buffer_per_trade_pct, margin_use_pct,
+    )
 
-    direction = str(result.get("direction", "NEUTRAL"))
-    entry = float(result.get("entry", result.get("price", 0)))
-    stop = float(result.get("stop", 0))
-    structural_target = float(result.get("target", 0))
-    atr = max(0.0, float(result.get("atr", 0)))
-    price = float(result.get("price", entry))
-
-    if direction == "LONG":
-        risk_unit = max(0.0, entry - stop)
-        desired_target = entry + max(0.0, float(desired_rr)) * risk_unit
-        one_r_target = entry + risk_unit
-        entry_low = max(0.0, min(entry, price) - 0.15 * atr)
-        entry_high = max(entry_low, entry + 0.10 * atr)
-        t1 = structural_target if structural_target > entry else one_r_target
-        t2 = max(t1, desired_target)
-        invalidation = f"Daily close below approximately {stop:.5f} invalidates the planned long structure."
-        entry_note = (
-            "Prefer entry inside the planned zone after price holds support / reclaims short-term momentum. "
-            "Do not chase materially above the zone because stop risk expands."
-        )
-    elif direction == "SHORT":
-        risk_unit = max(0.0, stop - entry)
-        desired_target = entry - max(0.0, float(desired_rr)) * risk_unit
-        one_r_target = entry - risk_unit
-        entry_low = min(entry, entry - 0.10 * atr)
-        entry_high = max(entry, price) + 0.15 * atr
-        t1 = structural_target if 0 < structural_target < entry else one_r_target
-        t2 = min(t1, desired_target) if desired_target > 0 else t1
-        invalidation = f"Daily close above approximately {stop:.5f} invalidates the planned short structure."
-        entry_note = (
-            "Prefer entry inside the planned zone after resistance holds / downside momentum confirms. "
-            "Do not chase materially below the zone because stop risk expands."
-        )
+    long_score = float(long_plan.get("score", 0))
+    short_score = float(short_plan.get("score", 0))
+    edge = abs(long_score - short_score)
+    if long_score >= short_score + 5:
+        preferred = "LONG"
+        recommendation = f"LONG BIAS — long score leads short by {edge:.1f} points."
+    elif short_score >= long_score + 5:
+        preferred = "SHORT"
+        recommendation = f"SHORT BIAS — short score leads long by {edge:.1f} points."
     else:
-        risk_unit = 0.0
-        desired_target = structural_target
-        one_r_target = structural_target
-        entry_low = entry
-        entry_high = entry
-        t1 = structural_target
-        t2 = structural_target
-        invalidation = "No directional setup is active; wait for a clearer long/short structure."
-        entry_note = "Neutral setup. Treat this as watch-only until directional conditions improve."
-
-    risk_units = math.floor(trade_risk / risk_unit) if risk_unit > 0 else 0
-    max_notional = equity * lev * max(0.0, float(margin_use_pct)) / 100.0
-    leverage_units = math.floor(max_notional / entry) if entry > 0 else 0
-    units = max(0, min(risk_units, leverage_units))
-    risk_at_stop = units * risk_unit
-    notional = units * entry
-    margin = notional / lev if lev > 0 else 0.0
-    risk_equity_pct = (risk_at_stop / equity * 100.0) if equity > 0 else 0.0
-
-    structural_rr = float(result.get("rr", 0))
-    desired_rr_met = structural_rr >= float(desired_rr)
-    if direction == "NEUTRAL":
-        plan_status = "WAIT"
-    elif result.get("decision") == "ENTRY READY" and desired_rr_met and units > 0:
-        plan_status = "ENTRY READY"
-    elif units <= 0:
-        plan_status = "NO SIZE AVAILABLE"
-    elif not desired_rr_met:
-        plan_status = "WAIT — R:R BELOW TARGET"
-    else:
-        plan_status = str(result.get("decision", "WATCH"))
+        preferred = "NEUTRAL"
+        recommendation = f"BALANCED / WAIT — long and short scores are only {edge:.1f} points apart."
 
     chart_rows=[]
     try:
@@ -437,33 +511,94 @@ def analyze_symbol(
     except Exception:
         chart_rows=[]
 
+    context = {
+        "price": result.get("price"),
+        "support": result.get("support"),
+        "resistance": result.get("resistance"),
+        "atr": result.get("atr"),
+        "atr_pct": result.get("atr_pct"),
+        "rsi14": result.get("rsi14"),
+        "macd": result.get("macd"),
+        "macd_signal": result.get("macd_signal"),
+        "macd_hist": result.get("macd_hist"),
+        "macd_hist_change": result.get("macd_hist_change"),
+        "adx": result.get("adx"),
+        "plus_di": result.get("plus_di"),
+        "minus_di": result.get("minus_di"),
+        "rvol": result.get("rvol"),
+        "ema20": result.get("ema20"),
+        "ema50": result.get("ema50"),
+        "ema200": result.get("ema200"),
+    }
+
     return {
         "sabio_symbol": sabio_symbol,
         "yahoo_symbol": yahoo_symbol,
         "asset_class": asset_class,
-        **result,
-        "plan_status": plan_status,
-        "entry_low": round(entry_low, 6),
-        "entry_high": round(entry_high, 6),
-        "risk_per_unit": round(risk_unit, 6),
-        "target1": round(t1, 6),
-        "target2": round(t2, 6),
-        "desired_rr_target": round(desired_target, 6),
-        "desired_rr": round(float(desired_rr), 2),
-        "desired_rr_met": bool(desired_rr_met),
-        "effective_leverage": round(lev, 2),
-        "trade_risk_budget": round(trade_risk, 2),
-        "proxy_units": int(units),
-        "risk_at_stop": round(risk_at_stop, 2),
-        "risk_equity_pct": round(risk_equity_pct, 3),
-        "position_notional": round(notional, 2),
-        "approx_margin": round(margin, 2),
-        "remaining_buffer_after_stop": round(max(0.0, buffer - risk_at_stop), 2),
-        "entry_note": entry_note,
-        "invalidation_note": invalidation,
-        "unit_note": "Shares/units proxy; verify Sabio contract multiplier, lot size, spread and symbol availability in Traderoom.",
+        "preferred_direction": preferred,
+        "recommendation": recommendation,
+        "score_edge": round(edge, 1),
+        "long_score": round(long_score, 1),
+        "short_score": round(short_score, 1),
+        "long_plan": long_plan,
+        "short_plan": short_plan,
+        "market_context": context,
         "chart": chart_rows,
+        "current_price_source": str(current_price_source or ("Manual/current-price override" if float(current_price_override or 0)>0 else "Sabio market data")),
+        "current_price_override_used": bool(float(current_price_override or 0)>0),
         "analyzed_at": datetime.now(NY).isoformat(timespec="seconds"),
+    }
+
+
+def analyze_symbol(
+    config: dict,
+    account: dict,
+    sabio_symbol: str,
+    yahoo_symbol: str | None = None,
+    asset_class: str = "Stocks",
+    desired_rr: float = 2.0,
+    user_leverage_cap: float = 20.0,
+    risk_buffer_per_trade_pct: float = 20.0,
+    margin_use_pct: float = 20.0,
+    current_price_override: float | None = None,
+    current_price_source: str | None = None,
+) -> dict:
+    """Backward-compatible single-plan view with both directional scenarios attached."""
+    scenarios = analyze_symbol_scenarios(
+        config, account, sabio_symbol, yahoo_symbol, asset_class, desired_rr,
+        user_leverage_cap, risk_buffer_per_trade_pct, margin_use_pct,
+        current_price_override=current_price_override, current_price_source=current_price_source,
+    )
+    preferred = scenarios.get("preferred_direction", "NEUTRAL")
+    if preferred == "LONG":
+        primary = dict(scenarios["long_plan"])
+    elif preferred == "SHORT":
+        primary = dict(scenarios["short_plan"])
+    else:
+        # Keep a usable price geometry for older consumers while clearly marking WAIT.
+        lp, sp = scenarios["long_plan"], scenarios["short_plan"]
+        primary = dict(lp if float(lp.get("score",0)) >= float(sp.get("score",0)) else sp)
+        primary["direction"] = "NEUTRAL"
+        primary["plan_status"] = "WAIT — LONG/SHORT SCORES BALANCED"
+
+    ctx = scenarios.get("market_context", {})
+    return {
+        "sabio_symbol": scenarios["sabio_symbol"],
+        "yahoo_symbol": scenarios["yahoo_symbol"],
+        "asset_class": scenarios["asset_class"],
+        **ctx,
+        **primary,
+        "preferred_direction": preferred,
+        "recommendation": scenarios.get("recommendation"),
+        "score_edge": scenarios.get("score_edge"),
+        "long_score": scenarios.get("long_score"),
+        "short_score": scenarios.get("short_score"),
+        "long_plan": scenarios.get("long_plan"),
+        "short_plan": scenarios.get("short_plan"),
+        "chart": scenarios.get("chart", []),
+        "current_price_source": scenarios.get("current_price_source"),
+        "current_price_override_used": scenarios.get("current_price_override_used"),
+        "analyzed_at": scenarios.get("analyzed_at"),
     }
 
 

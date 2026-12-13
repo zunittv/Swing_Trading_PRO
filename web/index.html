@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0a1220">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="SwingScore">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/assets/icon-192.png">
+  <link rel="stylesheet" href="/assets/app.css">
+  <link rel="stylesheet" href="/assets/desk.css">
+  <title>Swing Score Pro Mobile</title>
+</head>
+<body>
+<div id="app">
+  <header class="brandline">
+    <button id="menuBtn" aria-label="Open navigation"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h12"/></svg></button>
+    <div class="wordmark"><i></i>Swing Score <b>Pro</b> <small>V65</small></div>
+    <span id="apiHealth" title="Checking service" aria-label="Checking service"></span>
+    <button id="installBtn" hidden>Install</button>
+    <button id="hlOpen" aria-label="Hyperliquid quotes"><svg viewBox="0 0 24 24"><path d="M1 12h5l4-9 4 18 4-9h5"/></svg>Perps</button>
+  </header>
+  <div id="updateBox" hidden></div>
+  <div id="offlineFlag" hidden>Offline · Saved research is available. Prices cannot refresh.</div>
+  <div id="perpStrip" hidden></div>
+  <main>
+    <section id="page-desk" class="page active lab"></section>
+    <section id="page-watch" class="page lab"></section>
+    <section id="page-saved" class="page lab"></section>
+    <section id="page-tools" class="page lab"></section>
+    <section id="page-pair" class="page lab"></section>
+    <section id="page-home" class="page"></section>
+    <section id="page-discover" class="page"></section>
+    <section id="page-analyze" class="page"></section>
+    <section id="page-plan" class="page"></section>
+    <section id="page-learn" class="page"></section>
+    <section id="page-system" class="page"></section>
+    <section id="page-health" class="page"></section>
+    <section id="page-momentum" class="page"></section>
+    <section id="page-risk" class="page"></section>
+    <section id="page-timeframes" class="page"></section>
+    <section id="page-gex" class="page"></section>
+    <section id="page-candle" class="page"></section>
+    <section id="page-pressure" class="page"></section>
+    <section id="page-exit" class="page"></section>
+    <section id="page-bounce" class="page"></section>
+    <section id="page-inverse" class="page"></section>
+    <section id="page-sabio" class="page"></section>
+    <section id="page-macd" class="page"></section>
+    <section id="page-settings" class="page"></section>
+  </main>
+</div>
+
+<nav class="nav" aria-label="Main navigation"><div class="nav-inner">
+<button data-page="desk" class="active"><svg viewBox="0 0 24 24"><path d="M5 3v5m0 7v6m7-19v3m0 7v7m7-14v6m0 7v4"/><path d="M3 8h4v7H3zm7-3h4v7h-4zm7 6h4v7h-4z"/></svg>Desk</button>
+<button data-page="watch"><svg viewBox="0 0 24 24"><path d="M3 6h3m4 0h11M3 12h3m4 0h11M3 18h3m4 0h11"/></svg>Watchlist</button>
+<button data-page="saved"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>Saved</button>
+<button data-page="tools"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z"/></svg>Tools</button>
+</div></nav>
+<dialog class="lab" id="sheet"></dialog>
+<div role="status" id="toast" hidden></div>
+<div id="menuBackdrop" class="drawer-backdrop"></div>
+<aside id="sideDrawer" class="side-drawer" aria-label="App navigation">
+  <div class="drawer-head"><div><b>Swing Score Pro</b><span>Hosted mobile · V65</span></div><button id="menuClose" class="drawer-close">×</button></div>
+  <div class="drawer-scroll">
+    <details open><summary>Workspace</summary><button data-page="desk">Trading Desk</button><button data-page="watch">Watchlist</button><button data-page="saved">Saved plays</button><button data-page="pair">SOXL / SOXS</button><button data-page="home">Start Here / Dashboard</button></details>
+    <details><summary>🔎 Discover</summary>
+      <button data-page="momentum">Market Scanners</button>
+      <button data-page="macd" data-subview-key="macd" data-subview-value="Live">MACD · Live Overlay</button>
+      <button data-page="macd" data-subview-key="macd" data-subview-value="Profile Test">MACD · Profile Test</button>
+      <button data-page="macd" data-subview-key="macd" data-subview-value="Historical">MACD · Historical</button>
+      <button data-page="macd" data-subview-key="macd" data-subview-value="Saved">MACD · Saved</button>
+    </details>
+    <details><summary>🔬 Analyze</summary>
+      <button data-page="timeframes">Multi-Timeframe</button>
+      <button data-page="gex">GEX & Options Walls</button>
+      <button data-page="candle" data-subview-key="candle" data-subview-value="Snapshot">Candle Volume · Snapshot</button>
+      <button data-page="candle" data-subview-key="candle" data-subview-value="Live 2R">Candle Volume · Live 2R</button>
+      <button data-page="candle" data-subview-key="candle" data-subview-value="Pattern">Candle Volume · Pattern</button>
+      <button data-page="pressure" data-subview-key="pressure" data-subview-value="Overview">Volume Pressure · Overview</button>
+      <button data-page="pressure" data-subview-key="pressure" data-subview-value="Cascade">Volume Pressure · Cascade</button>
+      <button data-page="bounce" data-subview-key="bounce" data-subview-value="Market Stack">Bounce · Market Stack</button>
+      <button data-page="bounce" data-subview-key="bounce" data-subview-value="Saved Cascade">Bounce · Saved Cascade</button>
+      <button data-page="bounce" data-subview-key="bounce" data-subview-value="Classic">Bounce · Classic</button>
+      <button data-page="bounce" data-subview-key="bounce" data-subview-value="Rules">Bounce · Rules</button>
+      <button data-page="inverse">Inverse Chart</button>
+    </details>
+    <details><summary>🧭 Plan</summary>
+      <button data-page="risk">Risk / Drawdown</button>
+      <button data-page="exit" data-subview-key="exit" data-subview-value="Auto">EXIT · Auto</button>
+      <button data-page="exit" data-subview-key="exit" data-subview-value="Manual">EXIT · Manual</button>
+      <button data-page="sabio" data-subview-key="sabio" data-subview-value="Build Plan">Sabio · Build Plan</button>
+      <button data-page="sabio" data-subview-key="sabio" data-subview-value="Saved Plans">Sabio · Saved Plans</button>
+    </details>
+    <details><summary>📚 Learn</summary><button data-page="learn">Guide / Tool Dictionary</button></details>
+    <details><summary>⚙️ System</summary>
+      <button data-page="health">Data Health</button>
+      <button data-page="settings" data-subview-key="settings" data-subview-value="App">Settings · App</button>
+      <button data-page="settings" data-subview-key="settings" data-subview-value="Backup">Settings · Backup</button>
+      <button data-page="settings" data-subview-key="settings" data-subview-value="Server">Settings · Server</button>
+    </details>
+  </div>
+</aside>
+
+<script src="/assets/desk.js"></script>
+<script src="/assets/app.js"></script>
+</body>
+</html>

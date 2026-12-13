@@ -1,6 +1,6 @@
 {
-  "mobile_version": "V33",
-  "desktop_core_version": "V32",
+  "mobile_version": "V65",
+  "desktop_core_version": "M26.12 research components and V64 mobile tools",
   "architecture": "hosted-pwa",
   "shared_core_files": [
     "swing_engine.py",
@@ -11,7 +11,21 @@
     "sabio_manager.py",
     "macd_engine.py",
     "position_drawdown.py",
-    "notifier.py"
+    "notifier.py",
+    "market_data.py",
+    "price_provider.py",
+    "gex_engine.py",
+    "volume_positioning.py",
+    "bounce_ladder.py",
+    "risk_manager.py",
+    "volume_candle_profile.py",
+    "volume_rr_live.py",
+    "candle_pattern_live.py",
+    "live_macd_overlay.py",
+    "cascade_backtest.py",
+    "inverse_chart.py",
+    "product_catalog.py"
   ],
-  "upload_hardening": "embedded frontend fallback"
+  "upload_hardening": "Versioned web assets with startup checks",
+  "feature_release": "Multi-play Desk, on-device saved research, Hyperliquid reference strip and Android PWA"
 }

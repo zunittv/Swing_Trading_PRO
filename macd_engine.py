@@ -15,7 +15,7 @@ import threading
 
 import numpy as np
 import pandas as pd
-import yfinance as yf
+import market_data as yf
 
 from notifier import send_ntfy
 from scanner_engine import discover_candidates

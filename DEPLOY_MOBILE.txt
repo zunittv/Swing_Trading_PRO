@@ -1,74 +1,15 @@
-MOBILE STANDALONE — QUICK DEPLOY
+Swing Score Pro Mobile V65
 
-GOAL
-----
-After deployment, your PC does NOT need to stay on.
+Keep the existing Render service, URL, branch and plan. The Dockerfile verifies all web assets, creates the working data directory, and starts Uvicorn on the Render port. The web/ directory and gold_playbook_bridge/ package belong in the same checkout as server.py. Do not copy private config, desktop data, backups, credentials or exported settings here.
 
-Anyone you give the HTTPS link to can open the app.
-They can install it to their Android/iPhone home screen.
+Local check with Python 3.12
+  python -m pip install -r requirements.txt
+  python check_mobile.py
+  python desk_selftest.py
+  python -m uvicorn server:app --host 127.0.0.1 --port 8000
 
-FILES USED BY THE HOST
-----------------------
-server.py
-requirements.txt
-Dockerfile
-web\
-scanner_engine.py
-timeframe_engine.py
-trade_plan.py
-position_drawdown.py
-sabio_manager.py
-macd_engine.py
-notifier.py
+Check /api/health for ok=true and version=65-render-desk. Check / for the V65 Desk. For subsequent releases, change the worker cache version whenever a cached file changes. A Git-connected Render service can deploy automatically after a push to its linked branch. If auto-deploy is off, use Manual Deploy → Deploy latest commit on that service.
 
-RENDER-STYLE DEPLOYMENT
------------------------
-1. Put this entire folder in a GitHub repository.
-2. Create a new Web Service.
-3. Connect the repository.
-4. Choose Docker deployment.
-5. Health check:
-      /api/health
-6. Deploy.
-7. Open the HTTPS URL from your phone.
+On Android, open https://swing-trading-pro.onrender.com/ in Chrome and choose Add to Home screen, then Install. Existing users should close old tabs, reopen online and reload if prompted. Keep site data to retain local settings. Use Tools → Backup & restore for a private JSON export. Keep a backup before changing browsers or rolling back.
 
-INSTALL ON ANDROID
-------------------
-Open the HTTPS app URL in Chrome.
-Use the Install button when shown, or browser menu → Install app.
-
-INSTALL ON IPHONE
------------------
-Open the HTTPS app URL in Safari.
-Tap Share.
-Tap Add to Home Screen.
-
-SHARE WITH OTHER PEOPLE
------------------------
-Send them the same HTTPS URL.
-Each phone keeps its own private settings locally.
-
-IMPORTANT
----------
-The public server performs market-data requests.
-Hosting limits and Yahoo availability/rate limits matter if many people use it.
-For a larger public user base, add a dedicated market-data provider, caching,
-rate limiting and accounts/cloud sync.
-
-
-V33 IMPORTANT
--------------
-If GitHub already contains your V32 files, confirm the repository shows:
-
-web/
-  index.html
-  manifest.webmanifest
-  service-worker.js
-  assets/
-    app.js
-    app.css
-    icon-192.png
-    icon-512.png
-
-V33 additionally contains frontend_bundle.py as a fallback if those nested
-frontend files are accidentally missing during deployment.
+For recovery, roll back to a previous successful deployment in the existing service. V33 does not display the new Desk fields, so export the V65 settings first. The PC edition is independent.

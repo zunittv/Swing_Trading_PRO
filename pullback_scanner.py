@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
-import yfinance as yf
+import market_data as yf
 
 from scanner_engine import (
     _batch_slice, _extract_quotes, _num, _quote_meta, _region_queries, _market_phase,

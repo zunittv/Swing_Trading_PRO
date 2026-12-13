@@ -11,7 +11,7 @@ import json
 import numpy as np
 import pandas as pd
 import requests
-import yfinance as yf
+import market_data as yf
 
 NY = ZoneInfo("America/New_York")
 
@@ -374,8 +374,22 @@ def analyze_ticker(ticker: str, config: dict | None = None, secrets: dict | None
         if y_price is not None and y_ts is not None and _quote_age_minutes(y_ts) < 120:
             live_price, quote_ts, source = y_price, y_ts, "Yahoo last extended"
 
-    quote_age = _quote_age_minutes(quote_ts)
-    live_available = session == "MARKET CLOSED" or quote_age <= stale_after
+    # Optional caller-supplied current-price override. This is used by interactive
+    # tabs when the user explicitly chooses a manual/current price source.
+    override_price = 0.0
+    try:
+        override_price = float(config.get("current_price_override", 0) or 0)
+    except Exception:
+        override_price = 0.0
+    if override_price > 0:
+        live_price = override_price
+        quote_ts = now
+        source = str(config.get("current_price_source_override") or "Manual/current-price override")
+        live_available = True
+        quote_age = 0.0
+    else:
+        quote_age = _quote_age_minutes(quote_ts)
+        live_available = session == "MARKET CLOSED" or quote_age <= stale_after
 
     # If regular trading is open, replace/append the current day's regular bar for ATR/ADX/volume.
     base_live = base.copy()

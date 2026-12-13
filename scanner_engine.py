@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
-import yfinance as yf
+import market_data as yf
 
 from timeframe_engine import _score_frame, _resample_4h, _mark_live_price
 from trade_plan import build_daily_swing_plan

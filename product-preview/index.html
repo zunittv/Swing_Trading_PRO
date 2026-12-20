@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#090f15">
+  <meta name="description" content="Explore six swing setups side by side. Test opening prices and compare trade levels in an interactive stock research desk.">
+  <title>Swing Score Pro · Research desk</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/terminal.js" defer></script>
+</head>
+<body data-preview>
+<svg aria-hidden="true" width="0" height="0" class="sprites" xmlns="http://www.w3.org/2000/svg">
+ <symbol id="logo" viewBox="0 0 36 36"><rect x="0" y="0" rx="10" width="36" height="36" fill="#72ecc6"/><path d="M7 23 14 16 20 20 29 10M21 10H29V18M7 16 14 9" stroke-width="3.3" stroke-linecap="square" stroke-linejoin="round" stroke="#0b2926" fill="none"/></symbol>
+ <symbol id="upload" viewBox="0 0 24 24"><path d="M12 16V3M6 9l6-6 6 6M4 15v5h16v-5"/></symbol>
+ <symbol id="arr" viewBox="0 0 24 24"><path d="M4 12h15M13 5l7 7-7 7"/></symbol>
+ <symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-9 16-9 16 0"/></symbol>
+ <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+ <symbol id="chart" viewBox="0 0 24 24"><path d="M5 3v5m0 5v7m7-16v7m0 6v4M19 2v5m0 7v4M3 8h4v5H3zM10 11h4v6h-4zM17 7h4v7h-4z"/></symbol>
+ <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
+ <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7v.5"/></symbol>
+ <symbol id="scale" viewBox="0 0 24 24"><path d="M4 7h5m4 0h7M4 17h9m4 0h3"/><circle cx="11" cy="7" r="2.25"/><circle cx="15" cy="17" r="2.25"/></symbol>
+</svg>
+<header><div class="wrap top">
+  <a class="brand" href="/"><svg aria-hidden="true"><use href="#logo"/></svg>Swing Score <em>PRO</em></a>
+  <nav aria-label="Jump to"><a href="#desk">Research desk</a><a href="#opening">Opening lab</a><a href="#membership">Membership</a></nav>
+  <button id="account" data-act="account"><svg class="icon"><use href="#person"/></svg><span>Preview</span></button>
+</div></header>
+<main class="wrap">
+  <div id="flash" role="status" hidden></div>
+  <section id="desk" class="hero">
+    <div>
+      <div class="eyebrow"><span id="mode">INTERACTIVE PREVIEW</span><span id="source">Synthetic data</span></div>
+      <h1>One chart. <span>Six plays.</span></h1>
+      <p>Compare entries, stops and targets. Then test how a different open changes the setup.</p>
+    </div>
+    <div class="hero-buttons"><button id="sample" data-act="sample" hidden>Load demo</button><button class="accent" id="import" data-act="import"><svg class="icon"><use href="#upload"/></svg>Import CSV</button></div>
+  </section>
+  <noscript>Please enable JavaScript to use the interactive preview.</noscript>
+  <section id="loading" class="panel" role="status">Loading the sample session…</section>
+  <div id="work" hidden>
+    <section class="desk-grid" aria-label="Price and plays">
+      <div class="panel chart-panel">
+        <div class="line chart-top">
+          <div>
+            <div class="line chart-head"><strong id="symbol"></strong><span class="divider"></span><span>5 min</span><span class="divider"></span><span id="asof"></span></div>
+            <div class="quote"><strong id="price"></strong> <span id="change"></span></div>
+          </div>
+          <div id="period" role="group" aria-label="Chart range" class="seg"><button data-period="1" aria-pressed="true">1D</button><button data-period="2" aria-pressed="false">2D</button></div>
+        </div>
+        <div id="readout"></div>
+        <div id="plot" tabindex="0" role="slider" aria-label="Explore candles with the arrow keys" aria-valuemin="1"></div>
+        <div class="key"><span class="entry">Entry</span><span class="target">Target</span><span class="stop">Stop</span><span class="vol">Volume</span><span class="tz">Eastern time</span></div>
+        <details id="table"><summary>Chart values</summary><div class="scroll" tabindex="0" role="region" aria-label="Candle values"><table><thead><tr><th>Time (ET)</th><th>Open</th><th>High</th><th>Low</th><th>Close</th><th>Volume</th></tr></thead><tbody id="bars"></tbody></table></div></details>
+      </div>
+      <aside class="panel plays">
+        <div class="line spread"><h2>Compare plays</h2><button class="text" data-act="all" id="all">Show all</button></div>
+        <p class="hint">Select a row to show its levels on the chart.</p>
+        <div class="play labels"><span>Play</span><span>Entry</span><span>Stop</span><span>Target</span><span>R/R</span></div>
+        <div id="choices"></div>
+        <form id="risk" class="line spread">
+          <label for="rr">Minimum reward / risk</label>
+          <div class="line"><input id="rr" type="number" step="0.1" min="0.5" max="10" value="1.5" inputmode="decimal" required><button type="submit">Apply</button></div>
+        </form>
+        <p id="eligible" class="hint"></p>
+        <details><summary>How to read a play</summary><p>A play is one possible path around the latest price. L marks a long setup and S marks a short one. Each column on the right of the chart uses the same price scale as the candles.</p><p>Reward/risk compares the target distance with the stop distance from entry. A 2R target is twice as far as the stop. Costs, slippage and position size are excluded.</p><div id="play-info"></div></details>
+      </aside>
+    </section>
+    <section id="context" class="panel">
+      <div id="scores"></div>
+      <div><div class="line spread"><h2>Timeframes</h2><span class="caption">Long score / 100</span></div><div id="frames"></div></div>
+    </section>
+    <section id="opening" class="panel">
+      <div class="scenario">
+        <div class="line spread"><h2><svg class="icon"><use href="#clock"/></svg>Opening lab</h2><button class="text" data-act="reset-open">Reset</button></div>
+        <p class="hint">Drag to test a hypothetical opening price.</p>
+        <div class="line spread">
+          <label for="open-price">Assumed open</label>
+          <input type="number" id="open-price" inputmode="decimal" step="any">
+        </div>
+        <input type="range" id="op-slider" aria-label="Test an opening price" step="1" min="0">
+        <div class="line spread caption"><span id="low"></span><strong id="gap"></strong><span id="high"></span></div>
+        <div id="levels"></div>
+      </div>
+      <div>
+        <div class="line spread"><h2>Scenario scores</h2><span class="caption">Support / 100</span></div>
+        <div id="outcomes"></div>
+        <p class="hint" id="support"></p>
+      </div>
+    </section>
+    <details id="methods" class="panel"><summary>Method &amp; limitations</summary><div id="notes"></div></details>
+  </div>
+  <section id="membership" class="panel">
+    <div><span class="cap">SWING SCORE PRO</span><h2>Research with your own data</h2>
+      <p>Bring your five-minute stock candles into the same desk. Members can compare plays and model opening scenarios using a CSV export.</p>
+      <a href="/sample.csv" download>Download sample CSV</a>
+    </div>
+    <div class="pricing"><div><strong class="amount">$2.99</strong> <span class="currency">CAD</span> / month</div>
+      <button class="accent" id="join" data-act="account">View membership</button>
+      <small id="billing-state">Preview only · Billing is off</small>
+    </div>
+  </section>
+  <p class="disclaimer">Research and education only. Prices come from a synthetic example or an uploaded file. No live quotes or trade execution. Scores describe a model and do not predict your returns.</p>
+</main>
+<footer class="wrap"><span>Swing Score Pro</span><a href="/terms">Terms</a><a href="/privacy">Privacy</a><button data-act="account" class="text">Account</button></footer>
+<dialog id="modal" aria-labelledby="modal-title">
+  <div class="line spread"><h2 id="modal-title"></h2><button class="plain" aria-label="Close dialog" data-act="close"><svg class="icon"><use href="#close"/></svg></button></div>
+  <div id="modal-body"></div><p id="modal-error" role="alert" hidden></p>
+</dialog>
+</body>
+</html>

@@ -1,12 +1,22 @@
-# Swing Score Pro Mobile V65.1
+# Swing Score Pro Mobile V66.0
 
 [Open the hosted app](https://swing-trading-pro.onrender.com/) on a phone. Render runs the data and analysis service, so the PC can stay off.
 
 ## Android
 
-Open the link in Chrome and choose **⋮ → Add to Home screen → Install**. If you already installed this address, reopen it while online and reload if prompted. Look for **V65.1** in the header or under **Tools**.
+Open the link in Chrome and choose **⋮ → Add to Home screen → Install**. If you already installed this address, reopen it while online and reload if prompted. Look for **V66.0** in the header or under **Tools**.
 
 The V33 settings key and app identity are preserved. **Tools → Backup & restore → Export settings JSON** saves a local copy of preferences, saved levels and profiles. Keep exported files private. Clearing site data can delete local work. A PC Wi-Fi installation and a Render installation have separate storage.
+
+## Opening scenarios
+
+Tap **Opening scenarios** on the Desk or use [this shortcut](https://swing-trading-pro.onrender.com/#opening). Enter a US stock or ETF. Slide the opening price, type a price or select a range. **Model assumptions** changes the customer side, exit share, price span, inferred volatility, time remaining and minimum reward/risk. The listed-chain calculation requires usable standard contracts. Inference uses estimated levels and relative pressure. Both can reuse the same signals.
+
+The six scores describe conditional support out of 100. Several outcomes can occur together. Dealer positions and unwinds are assumptions. The expanding historical test uses stock bars only. Support scores are not calibrated probabilities. The app routes no trades.
+
+**Saved opens** stores eligible price ladders locally in IndexedDB before 9:30 Eastern. In-session analysis can show a preview until a complete regular close is available. Checks use completed five-minute candles while you use the opening page or revisit saved maps. They cannot run with the browser closed. Reopen while the stock history is still available, typically within 60 calendar days. Charts can be delayed, missing, or affected by corporate actions. The settings JSON does not include the opening journal. Keep site data to retain it.
+
+**Timing** lists events in separate rows, with Eastern times when available. Coverage varies by feed. Scroll wider charts horizontally or expand **Chart values** to read individual observations.
 
 ## Desk
 

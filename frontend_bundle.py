@@ -4,6 +4,7 @@ import shutil
 
 WEB = Path(__file__).resolve().parent / 'web'
 ASSETS = ('index.html', 'service-worker.js', 'manifest.webmanifest', 'assets/app.js',
+          'assets/charts.js', 'assets/opening.js', 'assets/opening.css',
           'assets/app.css', 'assets/desk.js', 'assets/desk.css', 'assets/icon-192.png',
           'assets/icon-512.png', 'assets/preview.json')
 

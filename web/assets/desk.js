@@ -1,6 +1,6 @@
 /* Swing Score Pro · hosted trading desk. Local state uses the existing V33 key. */
 const Hosted=(()=>{
-  const pages=["desk","watch","saved","tools","pair"];
+  const pages=["desk","watch","saved","tools","pair","opening"];
   const current=()=>document.querySelector("section.page.active")?.id.slice(5);
   const tfList=["1m","5m","15m","30m","1h"];
   const up="#46d5ae",down="#ff808d",ink="#deeeff",muted="#91a7c2",sky="#76c5ff";
@@ -111,6 +111,7 @@ const Hosted=(()=>{
       <datalist id="symbols">${prefs().watch.map(s=>`<option value="${esc(s)}">`).join("")}</datalist>
       <button type="button" data-do="star" aria-label="${watch?"Remove from":"Add to"} watchlist" class="${watch?"warn":""}" style="font-size:18px">${watch?"★":"☆"}</button>
       <button class="primary" type="submit" ${loading?"disabled":""}>${loading?"Loading…":"Analyze"}</button>${act("plan","Plan")}</form>
+      <div class="open-shortcuts"><button data-bell="desk">Opening scenarios <span>↗</span></button><button data-bell="timing">News &amp; timing</button></div>
       <div id="tickerHint" hidden class="msg">Tap Analyze to load this ticker.</div>
       <div id="deskBody">${problem?`<div class="msg">${esc(problem)} ${d?"Previous snapshot shown below.":""} ${isContract(t)?"":nav("health","Data Health")}</div>`:""}
       ${t==="XAUUSD"&&(problem||loading)?act("openContract","Chart gold perpetual · xyz:GOLD","xyz:GOLD","full stack"):""}
@@ -173,23 +174,23 @@ const Hosted=(()=>{
     const container=el("chart");if(!container || !d || current()!=="desk")return;
     const cfg=prefs(), chart=d.frames[cfg.tf]||[], candles=chart.slice(-cfg.limit), list=rows(d);
     if(!candles.length){container.textContent="No bars for this interval.";return}
-    const W=Math.max(290,container.clientWidth),H=W>=560?355:245;
+    const W=Math.max(290,container.clientWidth),H=W>=560?365:288;
     const vol=cfg.volume&&candles.some(r=>r[5]>0), y0=21,y1=H-(vol?48:24);
     const values=candles.flatMap(r=>[r[2],r[3]]).concat(list.flatMap(x=>[x.entry,x.stop,x.target]),[d.price]);
     const lo=Math.min(...values), hi=Math.max(...values), pad=Math.max((hi-lo)*0.08,hi*0.00001,0.000001);
     const dec=hi-lo>1?2:hi-lo>.01?4:6;
-    const l=Math.min(W*.24,f(hi,dec).length*6+6),end=W-3,split=end-(list.length?Math.min(W*.45,Math.max(W*.25,list.length*25)):0);
+    const l=Math.min(W*.34,f(hi+pad,dec).length*7.6+9),end=W-3,split=end-(list.length?Math.min(W*.45,Math.max(W*.25,list.length*25)):0);
     const pitch=(split-l-3)/candles.length,dx=i=>l+pitch*(i+.55);
     const dy=n=>y1-(n-lo+pad)/(hi-lo+2*pad)*(y1-y0);
     const line=(a,b,x,y,color,w=1,dash="")=>`<path d="M${a} ${b}L${x} ${y}" stroke="${color}" stroke-width="${w}" ${dash?'stroke-dasharray="'+dash+'"':""}/>`;
-    const label=(x,y,s,color=muted,align="start",size=10)=>`<text x="${x}" y="${y}" font-size="${size}" fill="${color}" text-anchor="${align}">${esc(s)}</text>`;
+    const label=(x,y,s,color=muted,align="start",size=12)=>`<text x="${x}" y="${y}" font-size="${size}" fill="${color}" text-anchor="${align}">${esc(s)}</text>`;
     const rect=(x,y,w,h,c)=>`<rect x="${x}" y="${y}" width="${Math.max(0,w)}" height="${Math.max(.8,h)}" fill="${c}"/>`;
     let html=`<svg class="plot" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(d.ticker)} ${cfg.tf} candlesticks with ${list.length} play columns"><defs><clipPath id="prices"><rect x="${l}" y="${y0}" width="${split-l}" height="${y1-y0}"/></clipPath></defs>`;
     if(list.length)html+=rect(split,y0,end-split,y1-y0,"#112034");
     for(let i=0;i<5;i++){
       const y=y0+(y1-y0)*i/4, n=hi+pad-(hi-lo+2*pad)*i/4;
       html+=line(l,y,end,y,"#23344a");
-      if(Math.abs(dy(d.price)-y)>13)html+=label(l-5,y+4,f(n,dec),muted,"end");
+      if(Math.abs(dy(d.price)-y)>17)html+=label(l-5,y+4,f(n,dec),muted,"end");
     }
     html+='<g clip-path="url(#prices)">';
     if(cfg.zones)for(const z of d.zones){
@@ -211,7 +212,7 @@ const Hosted=(()=>{
       const max=Math.max(...candles.map(r=>r[5]));
       candles.forEach((r,i)=>{const v=r[5]/max*22;if(v>0)html+=rect(dx(i)-pitch*.37,H-21-v,pitch*.74,v,r[4]>=r[1]?"#266959":"#813c53")});
     }
-    const cols=split-l>300?5:3;
+    const cols=split-l>300?5:split-l>165?3:2;
     for(let j=0;j<cols;j++){
       const i=Math.round((candles.length-1)*j/(cols-1));
       html+=label(dx(i),H-5,utc(candles[i][0]),muted,!j?"start":j===cols-1?"end":"middle");
@@ -221,13 +222,18 @@ const Hosted=(()=>{
     const slot=(end-split)/Math.max(list.length,1);
     list.forEach((p,i)=>{
       const c=p.direction==="LONG"?up:down,x=split+(i+.5)*slot,b=slot*.34,y=dy(p.entry),s=dy(p.stop),t=dy(p.target);
-      html+=label(x,14,p.lane,p.historical?"#cfafff":c,"middle",slot<19?9:11);
+      html+=label(x,14,p.lane,p.historical?"#cfafff":c,"middle",slot<19?10:12);
       html+=rect(x-b,Math.min(t,y),b*2,Math.abs(t-y),up+"35")+rect(x-b,Math.min(s,y),b*2,Math.abs(s-y),down+"38");
       html+=line(x-b,t,x+b,t,up,1.6)+line(x-b,s,x+b,s,down,1.6)+line(x-b,y,x+b,y,ink,1.7);
-      html+=label(x,y+3.4,"◆",ink,"middle",9)+label(x,t+3.5,t<y?"▲":"▼",up,"middle")+label(x,s+3.5,"×",down,"middle",13);
+      html+=label(x,y+3.4,"◆",ink,"middle",9)
+        +label(x,t+(t<y?-2:11),t<y?"▲":"▼",up,"middle",11)
+        +label(x,s+(s<y?-2:11),"×",down,"middle",13);
     });
-    container.innerHTML=html+`<g id="hair"></g></svg><div id="candleTip" class="hint" hidden></div>`;
+    container.innerHTML=html+`<g id="hair"></g></svg><div id="candleTip" class="hint" hidden></div>`+
+      Charts.values(["Lane","Play","Side","Entry","Stop","Target"],list.map(r=>[r.lane,r.style,r.direction,r.entry,r.stop,r.target]),"Play levels")+
+      Charts.values(["UTC","Open","High","Low","Close","Volume"],candles.map(([t,...r])=>[Charts.utc(t),...r]).reverse());
     const inspect=e=>{
+      if(!e.target.closest("svg.plot"))return;
       const x=e.clientX-container.getBoundingClientRect().left;
       if(x>split&&list.length){
         const row=list[Math.max(0,Math.min(list.length-1,Math.floor((x-split)/slot)))];
@@ -274,7 +280,7 @@ const Hosted=(()=>{
   function renderSaved(){
     const saved=prefs().saved;
     el("page-saved").innerHTML=`<div class="between"><h2>Saved plays</h2>${act("backup","Backup")}</div>
-      <p>Historical levels on this device. Compare loads a new chart and adds the saved play as Q1.</p>${!saved.length?'<div class="panel">Analyze a ticker on Desk and tap Save to keep the plays you want to revisit.</div>':""}
+      <button class="full stack" data-bell="saved">Saved opens</button><p>Historical levels on this device. Compare loads a new chart and adds the saved play as Q1.</p>${!saved.length?'<div class="panel">Analyze a ticker on Desk and tap Save to keep the plays you want to revisit.</div>':""}
       ${saved.map((p,i)=>`<div class="panel"><div class="between"><b>${esc(p.ticker)} · <span class="${p.direction==="LONG"?"up":"down"}">${esc(p.direction)}</span></b><small>${esc(tc(p.savedAt))}</small></div>
       <small>${esc(p.style)} · ${f(p.rr)}R · ${f(p.units)} units · $${f(p.risk)} risk</small>
       <div class="metrics">${["entry","stop","target"].map(n=>`<div><small>${n.toUpperCase()}</small><b>${px(p[n])}</b></div>`).join("")}</div>
@@ -282,10 +288,10 @@ const Hosted=(()=>{
   }
   function renderTools(){
     const sections={
-      "Research":[["home","Strategy center"],["momentum","Momentum"],["timeframes","Timeframes"],["macd","MACD Lab"],["pressure","Volume pressure"],["candle","Candle volume"],["bounce","Bounce ladder"],["inverse","Inverse chart"],["gex","GEX & walls"],["pair","SOXL / SOXS"]],
+      "Research":[["opening","Opening scenarios"],["home","Strategy center"],["momentum","Momentum"],["timeframes","Timeframes"],["macd","MACD Lab"],["pressure","Volume pressure"],["candle","Candle volume"],["bounce","Bounce ladder"],["inverse","Inverse chart"],["gex","GEX & walls"],["pair","SOXL / SOXS"]],
       "Planning":[["risk","Risk & positions"],["exit","Exit calculator"],["saved","Saved plays"]],
       "Device":[["health","Data Health"],["learn","Tool guide"],["settings","Settings"],["backup","Backup & restore"]]};
-    el("page-tools").innerHTML='<h2>Tools</h2>'+Object.entries(sections).map(([title,links])=>`<h3>${title}</h3><div class="tool-grid">${links.map(([p,l])=>p==="backup"?act("backup",l):nav(p,l)).join("")}</div>`).join("")+`<div class="panel"><b>Hosted mobile · V65.1</b><p id="versionInfo">${esc(el("apiHealth").title)}</p>${act("installInfo","Install on Android")} ${act("checkUpdate","Check for update")}</div>`;
+    el("page-tools").innerHTML='<h2>Tools</h2>'+Object.entries(sections).map(([title,links])=>`<h3>${title}</h3><div class="tool-grid">${links.map(([p,l])=>p==="backup"?act("backup",l):nav(p,l)).join("")}</div>`).join("")+`<div class="panel"><b>Hosted mobile · V66.0</b><p id="versionInfo">${esc(el("apiHealth").title)}</p>${act("installInfo","Install on Android")} ${act("checkUpdate","Check for update")}</div>`;
   }
 
 
@@ -336,8 +342,9 @@ const Hosted=(()=>{
     const limit=Math.max(0.01,...series.flat().map(Math.abs)), y=x=>82-x/limit*62;
     out.innerHTML=`<div class="panel"><div class="between">${series.map((s,i)=>`<b class="${i?"down":"up"}">${pair[i].ticker} ${f(s.at(-1))}%</b>`).join("")}</div>
       <svg viewBox="0 0 340 156" role="img" aria-label="Relative returns over common candles"><path d="M0 82H340" stroke="#4b6681" stroke-dasharray="3 3"/>
-      ${series.map((s,i)=>`<polyline points="${s.map((v,j)=>j*340/(s.length-1)+","+y(v)).join(" ")}" fill="none" stroke="${i?down:up}" stroke-width="2"/>`).join("")}</svg>
-      <small>${esc(tc(rows[0][0]*1000))} – ${esc(tc(rows.at(-1)[0]*1000))} · Return from first shared close</small></div>`+
+      ${series.map((s,i)=>`<polyline points="${s.map((v,j)=>j*340/(s.length-1)+","+y(v)).join(" ")}" fill="none" stroke="${i?down:up}" stroke-dasharray="${i?"7 3":"none"}" stroke-width="2"/>`).join("")}</svg>
+      <small>${esc(tc(rows[0][0]*1000))} – ${esc(tc(rows.at(-1)[0]*1000))} · Return from first shared close. SOXL solid, SOXS dashed.</small>
+      ${Charts.values(["UTC","SOXL","SOXS","SOXL %","SOXS %"],rows.map((r,i)=>[Charts.utc(r[0]),r[4],prices.get(r[0]),f(series[0][i]),f(series[1][i])]).reverse())}</div>`+
       table(["ETF","Close","15m low","15m high","Long","Short"],pair.map(d=>[d.ticker,px(d.price),px(d.low),px(d.high),f(d.long,1),f(d.short,1)]));
   }
   const perps=()=>prefs().perps;
@@ -400,6 +407,7 @@ const Hosted=(()=>{
     if(name==="saved")renderSaved();
     if(name==="tools")renderTools();
     if(name==="pair")renderPair();
+    if(name==="opening")Opening.render(prefs().ticker,plan().rr);
   }
   function health(data){
     const bulb=el("apiHealth");
@@ -407,7 +415,7 @@ const Hosted=(()=>{
     bulb.title=data?.ok?"Online · "+data.version:"Waiting for Render. Check your connection or retry shortly.";
     bulb.setAttribute("aria-label",bulb.title);
     if(el("versionInfo"))el("versionInfo").textContent=bulb.title;
-    if(data?.ok&&data.version!=="65.1-render-desk")updateBanner();
+    if(data?.ok&&data.version!=="66.0-render-open")updateBanner();
   }
   function updateBanner(){
     const box=el("updateBox");

@@ -484,6 +484,7 @@ def _analyze_naive_gex_direct(ticker: str, config: dict | None = None, spot_over
                     "iv": iv,
                     "gamma": gamma,
                     "gex": signed_gex,
+                    "standard": str(r.get("contractSize", "REGULAR")).upper() == "REGULAR",
                 })
                 exp_count += 1
                 exp_oi += oi
@@ -632,6 +633,11 @@ def _analyze_naive_gex_direct(ticker: str, config: dict | None = None, spot_over
         "expiration_count": len(expiry_summary),
         "expiry_summary": expiry_summary,
         "strike_profile": strike_rows,
+        # Retain only pricing inputs for the next-session what-if. Never roll an
+        # expired strike into Monday just because it dominated the aggregate.
+        "opening_rate": rate,
+        "opening_chain": [[r["expiry"], r["side"], r["strike"], r["oi"], r["iv"]]
+                          for r in rows if r["standard"] and r["oi"] > 0] if config.get("opening_map") else [],
         "gex_profile": gex_profile,
         "assumptions": [
             "Calls are assigned positive GEX and puts negative GEX for the separate naive GEX regime model.",

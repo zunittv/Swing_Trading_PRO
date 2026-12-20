@@ -1,4 +1,4 @@
-Swing Score Pro Mobile V65.1
+Swing Score Pro Mobile V66.0
 
 Keep the existing Render service, URL, branch and plan. The Dockerfile verifies all web assets, creates the working data directory, and starts Uvicorn on the Render port. The web/ directory and gold_playbook_bridge/ package belong in the same checkout as server.py. Do not copy private config, desktop data, backups, credentials or exported settings here.
 
@@ -6,10 +6,11 @@ Local check with Python 3.12
   python -m pip install -r requirements.txt
   python check_mobile.py
   python desk_selftest.py
+  python opening_selftest.py
   python -m uvicorn server:app --host 127.0.0.1 --port 8000
 
-Check /api/health for ok=true and version=65.1-render-desk. Check / for the V65.1 Desk. For subsequent releases, change the worker cache version whenever a cached file changes. A Git-connected Render service can deploy automatically after a push to its linked branch. If auto-deploy is off, use Manual Deploy → Deploy latest commit on that service.
+Check /api/health for ok=true and version=66.0-render-open. Check / for the V66.0 Desk. For subsequent releases, change the worker cache version whenever a cached file changes. A Git-connected Render service can deploy automatically after a push to its linked branch. If auto-deploy is off, use Manual Deploy → Deploy latest commit on that service.
 
 On Android, open https://swing-trading-pro.onrender.com/ in Chrome and choose Add to Home screen, then Install. Existing users should close old tabs, reopen online and reload if prompted. Keep site data to retain local settings. Use Tools → Backup & restore for a private JSON export. Keep a backup before changing browsers or rolling back.
 
-For recovery, roll back to a previous successful deployment in the existing service. V33 does not display the new Desk fields, so export the V65.1 settings first. The PC edition is independent.
+For recovery, roll back to a previous successful deployment in the existing service. V33 does not display the new Desk fields, so export the V66.0 settings first. The PC edition is independent.

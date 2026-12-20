@@ -67,44 +67,44 @@ function notice(msg,kind=""){return `<div class="notice ${kind}">${msg}</div>`}
 function bounceChart(model,title){
   const pts=(model&&model.path)||[];
   if(!pts.length)return notice("No chart data.","warn");
-  const W=620,H=250,P=32;
+  const W=480,H=264,P=36;
   const prices=pts.map(p=>+p.price).filter(Number.isFinite);
   const lows=pts.map(p=>+p.lower_envelope).filter(Number.isFinite), highs=pts.map(p=>+p.upper_envelope).filter(Number.isFinite);
   const ymin=Math.min(...prices,...lows), ymax=Math.max(...prices,...highs);
   const span=Math.max(0.000001,ymax-ymin);
-  const x=i=>P+(W-2*P)*(pts.length===1?0:i/(pts.length-1));
+  const x=i=>P+56+(W-2*P-56)*(pts.length===1?0:i/(pts.length-1));
   const y=v=>H-P-(H-2*P)*((v-ymin)/span);
   const poly=pts.map((p,i)=>`${x(i).toFixed(1)},${y(+p.price).toFixed(1)}`).join(" ");
   const anchorY=y(+pts[0].anchor);
   const dots=pts.map((p,i)=>`<circle class="bounce-dot" cx="${x(i)}" cy="${y(+p.price)}" r="3"><title>${esc(p.label)}: ${money(p.price,2)}</title></circle>`).join("");
-  return `<div class="card"><div class="kicker">${esc(title)}</div><svg class="bounce-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}">
-    <line class="bounce-axis" x1="${P}" y1="${H-P}" x2="${W-P}" y2="${H-P}"/><line class="bounce-axis" x1="${P}" y1="${P}" x2="${P}" y2="${H-P}"/>
-    <line class="bounce-anchor" x1="${P}" y1="${anchorY}" x2="${W-P}" y2="${anchorY}"/>
+  return `<div class="card"><div class="kicker">${esc(title)}</div><div class="pan-chart" tabindex="0"><svg class="bounce-chart" style="min-width:${W}px" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}">
+    <line class="bounce-axis" x1="${P+56}" y1="${H-P}" x2="${W-P}" y2="${H-P}"/><line class="bounce-axis" x1="${P+56}" y1="${P}" x2="${P+56}" y2="${H-P}"/>
+    <line class="bounce-anchor" x1="${P+56}" y1="${anchorY}" x2="${W-P}" y2="${anchorY}"/>
     <polyline class="bounce-line" points="${poly}"/>${dots}
     <text class="bounce-label" x="4" y="${P+4}">${money(ymax,2)}</text><text class="bounce-label" x="4" y="${H-P}">${money(ymin,2)}</text>
-    <text class="bounce-label" x="${W-P-70}" y="${Math.max(P+10,anchorY-5)}">start ${money(pts[0].anchor,2)}</text>
-  </svg></div>`;
+    <text class="bounce-label" x="${P+56}" y="20">Start ${money(pts[0].anchor,2)}</text>
+  </svg></div>${Charts.values(["Point","Price","Lower","Upper"],pts.map((p,i)=>[p.label||i+1,p.price,p.lower_envelope,p.upper_envelope]))}</div>`;
 }
 
 
 function candleSvg(rows,title,pivot=null){
   rows=Array.isArray(rows)?rows:[];
   if(!rows.length)return notice("No candle data.","warn");
-  const W=700,H=310,P=42;
+  const W=Math.max(480,rows.length*4+120),H=300,P=45;
   const lows=rows.map(r=>+r.low).filter(Number.isFinite), highs=rows.map(r=>+r.high).filter(Number.isFinite);
   const ymin=Math.min(...lows), ymax=Math.max(...highs), span=Math.max(0.000001,ymax-ymin);
-  const step=(W-2*P)/Math.max(1,rows.length), body=Math.max(1.5,Math.min(9,step*.62));
-  const x=i=>P+step*(i+.5), y=v=>H-P-(H-2*P)*((v-ymin)/span);
+  const step=(W-2*P-56)/Math.max(1,rows.length), body=Math.max(1.5,Math.min(9,step*.62));
+  const x=i=>P+56+step*(i+.5), y=v=>H-P-(H-2*P)*((v-ymin)/span);
   const bars=rows.map((r,i)=>{
     const o=+r.open,h=+r.high,l=+r.low,c=+r.close,up=c>=o,cls=up?"candle-up":"candle-down";
     const yy=Math.min(y(o),y(c)), hh=Math.max(1.2,Math.abs(y(o)-y(c)));
     const when=new Date(r.time).toLocaleString();
     return `<g><title>${esc(when)} O ${num(o,4)} H ${num(h,4)} L ${num(l,4)} C ${num(c,4)}</title><line class="candle-wick ${cls}" x1="${x(i)}" x2="${x(i)}" y1="${y(h)}" y2="${y(l)}"/><rect class="${cls}" x="${x(i)-body/2}" y="${yy}" width="${body}" height="${hh}" rx=".7"/></g>`;
   }).join("");
-  const pivotLine=Number.isFinite(+pivot)?`<line class="candle-pivot" x1="${P}" x2="${W-P}" y1="${y(+pivot)}" y2="${y(+pivot)}"/><text class="candle-time" x="${W-P-95}" y="${Math.max(P+10,y(+pivot)-4)}">pivot ${num(+pivot,4)}</text>`:"";
+  const pivotLine=pivot!=null&&Number.isFinite(+pivot)?`<line class="candle-pivot" x1="${P+56}" x2="${W-P}" y1="${y(+pivot)}" y2="${y(+pivot)}"/><text class="candle-time" x="${P+56}" y="24">pivot ${num(+pivot,4)}</text>`:"";
   const first=new Date(rows[0].time).toLocaleString([], {month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
   const last=new Date(rows[rows.length-1].time).toLocaleString([], {month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
-  return `<div class="card"><div class="kicker">${esc(title)}</div><svg class="candle-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}"><line class="bounce-axis" x1="${P}" y1="${H-P}" x2="${W-P}" y2="${H-P}"/><line class="bounce-axis" x1="${P}" y1="${P}" x2="${P}" y2="${H-P}"/>${pivotLine}${bars}<text class="candle-time" x="4" y="${P+4}">${num(ymax,4)}</text><text class="candle-time" x="4" y="${H-P}">${num(ymin,4)}</text><text class="candle-time" x="${P}" y="${H-12}">${esc(first)}</text><text class="candle-time" text-anchor="end" x="${W-P}" y="${H-12}">${esc(last)}</text></svg></div>`;
+  return `<div class="card"><div class="kicker">${esc(title)}</div><div class="pan-chart" tabindex="0"><svg class="candle-chart" style="min-width:${W}px" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}"><line class="bounce-axis" x1="${P+56}" y1="${H-P}" x2="${W-P}" y2="${H-P}"/><line class="bounce-axis" x1="${P+56}" y1="${P}" x2="${P+56}" y2="${H-P}"/>${pivotLine}${bars}<text class="candle-time" x="4" y="${P+4}">${num(ymax,4)}</text><text class="candle-time" x="4" y="${H-P}">${num(ymin,4)}</text><text class="candle-time" x="${P}" y="${H-12}">${esc(first)}</text><text class="candle-time" text-anchor="end" x="${W-P}" y="${H-12}">${esc(last)}</text></svg></div>${Charts.bars(rows)}</div>`;
 }
 function inverseResultBlock(r){
   if(!r||!Array.isArray(r.rows)||!r.rows.length)return notice("No inverse chart data returned.","warn");
@@ -322,7 +322,7 @@ function renderHealth(){
 }
 async function renderGex(){
   const x=state.gex||defaults.gex,el=get("page-gex");
-  el.innerHTML=`<h2>🧲 GEX & Options Walls</h2>${workspaceIntro("Options positioning context","Use call/put walls, zero gamma and magnet levels as context beside price/volume structure—not as standalone entries.")}<div class="card"><div class="field"><label>Ticker</label><input id="gexTicker" value="${esc(x.ticker)}"></div><div class="field"><label>Manual price fallback</label><input id="gexManual" type="number" step="0.01" value="${x.manualPrice||0}"></div><button id="gexRun" class="btn primary">Analyze options walls</button></div><div id="gexResult"></div>`;
+  el.innerHTML=`<h2>GEX &amp; Options Walls</h2><button class="btn" data-bell="gex">Opening scenarios ↗</button>${workspaceIntro("Options positioning context","Use call/put walls, zero gamma and magnet levels as context beside price/volume structure—not as standalone entries.")}<div class="card"><div class="field"><label>Ticker</label><input id="gexTicker" value="${esc(x.ticker)}"></div><div class="field"><label>Manual price fallback</label><input id="gexManual" type="number" step="0.01" value="${x.manualPrice||0}"></div><button id="gexRun" class="btn primary">Analyze options walls</button></div><div id="gexResult"></div>`;
   get("gexRun").onclick=async()=>{const b=get("gexRun");busy(b,true,"Analyzing…");try{const ticker=get("gexTicker").value.trim().toUpperCase(),manual=+get("gexManual").value||0;state.gex={...x,ticker,manualPrice:manual};state.product={...state.product,ticker};saveState();const r=await api("/api/gex/analyze",{method:"POST",body:JSON.stringify({ticker,manual_price:manual,price_mode:x.priceMode})});const g=r.gex||{};get("gexResult").innerHTML=`${stats([["Spot",money(g.spot||r.price_info?.price,2)],["Call wall",money(g.call_wall,2)],["Put wall",money(g.put_wall,2)],["Zero gamma",money(g.zero_gamma_spot??g.zero_gamma,2)]])}${stats([["Gamma magnet",money(g.gamma_magnet,2)],["Net GEX",num(g.net_gex_mm,2)+"M"],["Regime",g.direction||g.regime||"—"],["Reference",g.reference_market||g.reference_symbol||"Native"]])}${g.reference_only?notice("XAUUSD options values are a labeled gold-options reference layer, not native spot options.","warn"):""}`;}catch(e){get("gexResult").innerHTML=notice(esc(e.message),"error")}finally{busy(b,false)}};
 }
 
@@ -631,7 +631,7 @@ All buyer/seller and stop/TP labels are inferred from OHLCV. Actual hidden order
 function pressureCascadeSvg(r){
   const rows=(r.graph_rows||[]);
   if(!rows.length)return "";
-  const W=700,H=360,P=42;
+  const W=Math.max(480, Math.max(...rows.map(r=>+r.stage||0))*44+146),H=312,P=45;
   const prices=rows.map(x=>+x.price).filter(Number.isFinite);
   if(!prices.length)return "";
   let lo=Math.min(...prices),hi=Math.max(...prices);
@@ -639,7 +639,7 @@ function pressureCascadeSvg(r){
   const pad=(hi-lo)*0.08;
   lo-=pad;hi+=pad;
   const maxStage=Math.max(...rows.map(x=>+x.stage||0),1);
-  const x=s=>P+(W-2*P)*(+s/maxStage);
+  const x=s=>P+56+(W-2*P-56)*(+s/maxStage);
   const y=v=>H-P-(H-2*P)*((+v-lo)/(hi-lo));
   const circles=rows.map(row=>{
     const flow=String(row.flow||"");
@@ -649,7 +649,8 @@ function pressureCascadeSvg(r){
     return `<circle cx="${x(row.stage).toFixed(1)}" cy="${y(row.price).toFixed(1)}" r="${radius.toFixed(1)}" fill="${color}" fill-opacity=".78"><title>Stage ${row.stage} · ${flow} · ${money(row.price,2)} · stack ${row.stack_count||1}</title></circle>`;
   }).join("");
   const guides=Array.from({length:maxStage+1},(_,i)=>`<line x1="${x(i)}" y1="${P}" x2="${x(i)}" y2="${H-P}" stroke="rgba(255,255,255,.08)"/><text x="${x(i)-12}" y="${H-12}" class="bounce-label">${i===0?"A":`S${i}`}</text>`).join("");
-  return `<div class="card"><div class="kicker">2R stack-conversion graph</div><svg class="bounce-chart" viewBox="0 0 ${W} ${H}" role="img">${guides}${circles}</svg><div class="row wrap"><span class="tag">🟢 BUY conversion</span><span class="tag">🔴 SELL conversion</span><span class="tag">🔵 Anchor</span></div></div>`;
+  return `<div class="card"><div class="kicker">2R stack-conversion graph</div><div class="pan-chart" tabindex="0"><svg class="bounce-chart" style="min-width:${W}px" viewBox="0 0 ${W} ${H}" role="img" aria-label="Conversion by stage and price">${guides}${circles}${Charts.axis(hi,lo,y)}</svg></div>
+    ${Charts.values(["Stage","Flow","Price","Stacks","Weight"],rows.map(r=>[r.stage,r.flow,r.price,r.stack_count,r.weighted_strength]))}<div class="row wrap"><span class="tag">🟢 BUY conversion</span><span class="tag">🔴 SELL conversion</span><span class="tag">🔵 Anchor</span></div></div>`;
 }
 
 function cascadeRiskValues(text){
@@ -664,12 +665,12 @@ function cascadeRiskValues(text){
 function pressureCascadeCandleSvg(r){
   const rows=r.simulated_candles||[];
   if(!rows.length)return notice("No modeled cascade candles were produced.","warn");
-  const W=760,H=420,P=48;
+  const W=Math.max(480,rows.length*45+150),H=330,P=48;
   const vals=rows.flatMap(x=>[+x.low,+x.high]).filter(Number.isFinite);
   let lo=Math.min(...vals),hi=Math.max(...vals);
   if(!(hi>lo)){lo-=1;hi+=1}
   const pad=(hi-lo)*0.08;lo-=pad;hi+=pad;
-  const x=i=>P+(W-2*P)*((i+.5)/Math.max(rows.length,1));
+  const x=i=>P+56+(W-2*P-56)*((i+.5)/Math.max(rows.length,1));
   const y=v=>H-P-(H-2*P)*((+v-lo)/(hi-lo));
   const bodyW=Math.max(5,Math.min(24,(W-2*P)/Math.max(rows.length,1)*.52));
   const candles=rows.map((c,i)=>{
@@ -680,7 +681,8 @@ function pressureCascadeCandleSvg(r){
     return `<g><line x1="${x(i)}" y1="${y(c.high)}" x2="${x(i)}" y2="${y(c.low)}" stroke="${fill}" stroke-width="2"/><rect x="${x(i)-bodyW/2}" y="${top}" width="${bodyW}" height="${height}" rx="2" fill="${fill}" fill-opacity=".88"><title>${esc(title)}</title></rect></g>`;
   }).join("");
   const labels=rows.map((c,i)=>`<text x="${x(i)-8}" y="${H-12}" class="bounce-label">S${c.stage}</text>`).join("");
-  return `<div class="card"><div class="kicker">Modeled stack-transition candles</div><svg class="bounce-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Modeled stack-transition candlesticks">${candles}${labels}</svg><div class="small">🟢 Green = modeled upward body · 🔴 Red = modeled downward body. Lower wicks show BUY conversion rejection of a down move; upper wicks show SELL conversion rejection of an up move. These are scenario candles, not historical exchange candles.</div></div>`;
+  return `<div class="card"><div class="kicker">Modeled stack-transition candles</div><div class="pan-chart" tabindex="0"><svg class="bounce-chart" style="min-width:${W}px" viewBox="0 0 ${W} ${H}" role="img" aria-label="Modeled stack-transition candlesticks">${candles}${labels}${Charts.axis(hi,lo,y)}</svg></div>
+    ${Charts.values(["Stage","Open","High","Low","Close","TP hits","Stop hits"],rows.map(r=>[r.stage,r.open,r.high,r.low,r.close,r.tp_hits,r.stop_hits]))}<div class="small">🟢 Green = modeled upward body · 🔴 Red = modeled downward body. Lower wicks show BUY conversion rejection of a down move; upper wicks show SELL conversion rejection of an up move. These are scenario candles, not historical exchange candles.</div></div>`;
 }
 
 function renderPressureCascadeControls(){
@@ -1429,23 +1431,24 @@ async function ensureDefaultMacd(){
   }
 }
 function liveMacdSvg(r){
-  const rows=(r.chart_rows||[]), series=(r.selected_timeframes||[]).filter(tf=>rows.some(x=>Number.isFinite(+x[tf])));
+  const rows=(r.chart_rows||[]), series=(r.selected_timeframes||[]).filter(tf=>rows.some(x=>x[tf]!=null&&Number.isFinite(+x[tf])));
   if(!rows.length||!series.length)return notice("Waiting for enough MACD bars to draw the overlay.","warn");
-  const W=700,H=360,P=38;
+  const W=480,H=300,P=38;
   const values=[];
-  rows.forEach(row=>series.forEach(tf=>{const v=+row[tf];if(Number.isFinite(v))values.push(v)}));
+  rows.forEach(row=>series.forEach(tf=>{const v=row[tf]==null?NaN:+row[tf];if(Number.isFinite(v))values.push(v)}));
   if(!values.length)return notice("MACD lines are warming up.","warn");
   const maxAbs=Math.max(...values.map(v=>Math.abs(v)),0.05)*1.12;
-  const x=i=>P+(W-2*P)*(rows.length<=1?0:i/(rows.length-1));
+  const x=i=>P+56+(W-2*P-56)*(rows.length<=1?0:i/(rows.length-1));
   const y=v=>H-P-(H-2*P)*((v+maxAbs)/(2*maxAbs));
   const palette=["#61dafb","#ff9f43","#5f8cff","#2ecc71","#e056fd","#f6e58d","#ff6b81","#7bed9f","#70a1ff","#ffa502","#c56cf0","#18dcff","#ff4757"];
   const lines=series.map((tf,si)=>{
-    const pts=rows.map((row,i)=>{const v=+row[tf];return Number.isFinite(v)?`${x(i).toFixed(1)},${y(v).toFixed(1)}`:null}).filter(Boolean);
+    const pts=rows.map((row,i)=>{const v=row[tf]==null?NaN:+row[tf];return Number.isFinite(v)?`${x(i).toFixed(1)},${y(v).toFixed(1)}`:null}).filter(Boolean);
     if(pts.length<2)return "";
     return `<polyline fill="none" stroke="${palette[si%palette.length]}" stroke-width="2.2" points="${pts.join(" ")}"><title>${esc(tf)}</title></polyline>`;
   }).join("");
   const legend=series.map((tf,si)=>`<span class="tag"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${palette[si%palette.length]};margin-right:4px"></span>${esc(tf)}</span>`).join("");
-  return `<div class="card"><div class="kicker">${esc(r.ticker)} · ${esc(r.basis)} MACD overlay</div><svg class="bounce-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Live MACD overlay"><line x1="${P}" y1="${y(0)}" x2="${W-P}" y2="${y(0)}" class="bounce-axis"/>${lines}<text x="${P}" y="${H-8}" class="bounce-label">older bars</text><text x="${W-P-55}" y="${H-8}" class="bounce-label">now →</text></svg><div class="row wrap">${legend}</div></div>`;
+  return `<div class="card"><div class="kicker">${esc(r.ticker)} · ${esc(r.basis)} MACD overlay</div><div class="pan-chart" tabindex="0"><svg class="bounce-chart" style="min-width:${W}px" viewBox="0 0 ${W} ${H}" role="img" aria-label="Live MACD overlay"><line x1="${P+56}" y1="${y(0)}" x2="${W-P}" y2="${y(0)}" class="bounce-axis"/>${lines}${Charts.axis(maxAbs,-maxAbs,y)}<text x="${P+56}" y="${H-8}" class="bounce-label">older bars</text><text x="${W-P-55}" y="${H-8}" class="bounce-label">now →</text></svg></div>
+    ${Charts.values(["Bar",...series],rows.map((r,i)=>[r.time??r.timestamp??i+1,...series.map(tf=>r[tf])]).reverse())}<div class="row wrap">${legend}</div></div>`;
 }
 
 async function renderMacd(){
@@ -1630,6 +1633,7 @@ function renderPage(name){
 }
 
 Hosted.start();
+if(location.hash==="#opening")showPage("opening");
 if(navigator.onLine)health();else Hosted.health(null);
 window.addEventListener("online",health);
 setInterval(()=>{if(!document.hidden && navigator.onLine)health()},60000);

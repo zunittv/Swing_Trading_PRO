@@ -1,0 +1,39 @@
+.swing-library{margin:16px 0;padding:15px 19px;min-width:0;overflow-wrap:anywhere}
+.swing-library button{padding:8px 11px;font-size:13px;min-height:40px}
+.swing-library button:disabled{cursor:default}
+.swing-library p,.sl-pages{font-size:13px;line-height:1.5}
+.sl-header,.sl-watch,.sl-head,.sl-form,.sl-pages,.sl-chips,.sl-chip{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sl-header button[aria-pressed=true],.sl-current{background:#16382f;border-color:#31856e;color:var(--mint)}
+.sl-header .sl-save{margin-left:auto;color:var(--mint);border-color:#386f67}
+.sl-hint,.sl-message,.sl-watch,.sl-review,.sl-grid,.sl-pages{margin-top:10px}
+.swing-library .sl-message{color:#ffdda7}
+.sl-form{flex:0 1 320px}
+.sl-form input{min-width:86px;flex:1;text-transform:uppercase;font-family:var(--mono)}
+.sl-form input::placeholder{text-transform:none;font-family:Arial,sans-serif}
+.sl-chips{flex:1 1 230px;min-width:0}
+.sl-chip{border-radius:10px;border:1px solid var(--edge);gap:0}
+.sl-chip button,.sl-header .sl-reload,.sl-item button{border:none;background:transparent;color:var(--blue);padding:7px 9px}
+.sl-chip button:hover,.sl-item button:hover,.sl-header .sl-reload:hover{background:#29394a}
+.sl-chip .sl-remove{font-size:18px;min-width:36px}
+.sl-chip .sl-remove,.sl-item .sl-remove{color:var(--soft)}
+.sl-remove:hover{color:var(--coral)}
+.sl-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,325px),1fr));gap:10px}
+.sl-item{min-width:0;padding:8px 12px 12px;border-radius:10px;border:1px solid var(--edge);background:#101821}
+.sl-head{gap:6px}.sl-item .sl-remove{margin-left:auto}
+.sl-item .sl-highlight{font:600 15px var(--mono);padding-left:0}
+.sl-item p{font-size:12px}
+.sl-levels{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));gap:6px 4px;font:13px var(--mono);margin:12px 0;text-align:right}
+.sl-levels span:nth-child(4n+1){text-align:left}
+.sl-levels span:nth-child(-n+4),.sl-levels span:nth-child(4n+1){font:12px Arial,sans-serif;color:var(--soft)}
+.sl-pages{justify-content:center}
+@media(max-width:610px){
+  .swing-library{padding:12px}
+  .sl-header{gap:6px}
+  .sl-header button{flex:1 1 auto;min-height:42px}
+  .sl-header .sl-save{flex-basis:100%}
+  .sl-form{flex-basis:100%}
+  .sl-form button,.sl-header button{padding:7px;font-size:13px}
+  .sl-chip button{min-height:42px}
+  .sl-item{padding:6px 9px 10px}
+  .sl-levels{font-size:12px}
+}

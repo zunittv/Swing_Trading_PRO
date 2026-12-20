@@ -143,6 +143,7 @@ function refreshPlays(){
   for(const b of $("choices").children)b.setAttribute("aria-pressed",selected.has(b.dataset.play));
   $("all").textContent=selected.size===research.plays.length?"Clear all":"Show all";
   plot();
+  if(research)SwingWorkspace.selection();
 }
 function pickPeriod(v){
   period=v;
@@ -224,6 +225,7 @@ function render(data,ticker=null,minimum=1.5,apply=false,auto=false){
     <p>Thresholds use a typical first-half-hour range, currently ${usd(o.range)}. A whipsaw crosses 32% of that range on both sides of the open in different bars. Ambiguous same-bar crossings are skipped. A pin ends with two closes within 16% of the range around the pin level. Holds require two closes beyond the 32% threshold on one side.</p>
     <p>Rejection and reclaim require a touch of the upper or lower level followed by a move back of at least 18% of the range by minute 15.</p>`+
     data.notes.map(n=>`<p>${escapeHTML(n)}</p>`).join("");
+  SwingWorkspace.onData();
 }
 function finderError(message=""){
   $("finder-error").textContent=message;
@@ -237,7 +239,7 @@ function finderMode(){
     :account?.configured?(account?.active?"Ticker service unavailable. Contact support.":"Sign in to access member research. DEMO uses synthetic prices.")
     :"Open a chart on TradingView in another tab. Prices may be delayed. Sample plays here stay on DEMO.";
   if(account?.configured)$("offer").textContent=account.ticker_access
-    ?"Compare six setups and test opening scenarios for supported US stocks and ETFs. Analysis uses regular-session data. Coverage and delays vary."
+    ?"Compare up to ten setups in Planner and test opening scenarios for supported US stocks and ETFs. Analysis uses regular-session data. Coverage and delays vary."
     :"Ticker analysis is currently unavailable. You can still explore the sample using fictional prices.";
   if(account?.active)$("run").textContent=enabled?"Analyze":"Account";
   else if(account?.signed_in)$("run").textContent="Account";
@@ -278,7 +280,7 @@ $("ticker-form").onsubmit=async e=>{
   finally{$("run").disabled=false;finderMode()}
 };
 async function refresh(){
-  if(!marketTicker||!account?.active||document.hidden||pending||freshening||modal.open||$("run").disabled||$("risk").querySelector("button").disabled)return;
+  if(!marketTicker||!account?.active||document.hidden||SwingWorkspace.busy()||pending||freshening||modal.open||$("run").disabled||$("risk").querySelector("button").disabled)return;
   const symbol=marketTicker;
   freshening=true;
   try{
@@ -372,6 +374,7 @@ async function loadAccount(){
     $("work").hidden=true;$("loading").hidden=false;
     await demo();
   }
+  SwingWorkspace.onAccount();
   return a;
 }
 function canDisplay(a){
@@ -392,6 +395,11 @@ function accountView(){
   }
   const paused='<p>New subscriptions are paused. Existing members can still manage billing.</p>';
   if(!a.signed_in){
+    if(a.login_method==="google"){
+      openModal("Access Swing Score Pro",test+(canSell(a)?planChoices():paused)+
+        '<p>Use Gmail or a Google Workspace account. Signing in is free.</p><button type="button" class="accent" data-act="google">Continue with Google</button>'+legal);
+      return;
+    }
     openModal("Access Swing Score Pro",test+(canSell(a)?planChoices():paused)+`<p>Sign in with a one-time code. Verifying your email is free.</p>
        <form id="email-form"><label>Email address<input type="email" name="email" autocomplete="email" maxlength="254" required></label>
        <button class="accent" type="submit">Email my code</button></form>${legal}`);
@@ -475,7 +483,7 @@ document.addEventListener("click",e=>{
     refreshPlays();return;
   }
   if(act==="reset-open"){chooseOpen(research.opening_close||research.price);return}
-  if(act==="explore"){modal.close();$("desk").scrollIntoView();return}
+  if(act==="explore"){SwingWorkspace.open("desk");modal.close();$("desk").scrollIntoView();return}
   if(act==="sample"){demo();return}
   processAction(async()=>{
     if(act==="account"||act==="retry-account"){
@@ -483,6 +491,11 @@ document.addEventListener("click",e=>{
         try{await loadAccount()}catch{account=null}
       }
       accountView();
+    }else if(act==="google"){
+      const response=await api("/api/auth/google",{});
+      const target=new URL(response.url);
+      if(target.origin!=="https://accounts.google.com"||target.username||target.password)throw Error("Google sign-in is unavailable.");
+      location.assign(target.href);
     }else if(act==="portal"){
       await redirect("portal");
     }else if(act==="logout"){
@@ -493,9 +506,14 @@ document.addEventListener("click",e=>{
 });
 async function init(){
   const billing=new URLSearchParams(location.search).get("billing");
-  if(billing&&!preview)history.replaceState(null,"","/");
+  const login=new URLSearchParams(location.search).get("login");
+  if((billing||login)&&!preview)history.replaceState(null,"","/");
   await Promise.all([demo(),loadAccount().catch(()=>{account=null})]);
   if(account?.active&&account?.ticker_access){$("finder").hidden=false;$("lookup").setAttribute("aria-expanded","true")}
+  if(login&&account?.configured){
+    if(login==="success"&&account.signed_in)accountView();
+    else showMessage(({cancel:"Sign-in cancelled.",unsupported:"Choose a Gmail or verified Google Workspace account.",conflict:"This email and account could not be matched. Contact support."})[login]||"Google sign-in did not complete. Try again.");
+  }
   if(!billing||!account?.configured)return;
   if(billing==="cancel")showMessage("Checkout closed. Open Account to check membership.");
   if(billing==="portal")accountView();

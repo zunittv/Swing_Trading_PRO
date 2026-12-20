@@ -7,6 +7,18 @@
   <meta name="description" content="Explore six swing setups side by side. Test opening prices and compare trade levels in an interactive stock research desk.">
   <title>Swing Score Pro · Research desk</title>
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/planner.css">
+  <link rel="stylesheet" href="/pressure-lab.css">
+  <link rel="stylesheet" href="/paper-lab.css">
+  <link rel="stylesheet" href="/opening-review.css">
+  <link rel="stylesheet" href="/library.css">
+  <link rel="stylesheet" href="/workspace.css">
+  <script src="/planner.js" defer></script>
+  <script src="/pressure-lab.js" defer></script>
+  <script src="/paper-lab.js" defer></script>
+  <script src="/opening-review.js" defer></script>
+  <script src="/library.js" defer></script>
+  <script src="/workspace.js" defer></script>
   <script src="/terminal.js" defer></script>
 </head>
 <body data-preview>
@@ -48,7 +60,17 @@
   <noscript>Please enable JavaScript to use the interactive preview.</noscript>
   <section id="loading" class="panel" role="status">Loading the sample session…</section>
   <div id="work" hidden>
-    <section class="desk-grid" aria-label="Price and plays">
+    <div id="tool-switch" aria-label="Research tools" role="group">
+      <button data-tool="desk" aria-pressed="true">Desk</button>
+      <button data-tool="planner" aria-pressed="false">Planner</button>
+      <button data-tool="pressure" aria-pressed="false">Pressure</button>
+      <button data-tool="paper" aria-pressed="false">Paper lab</button>
+      <button data-tool="opening" aria-pressed="false">Opens</button>
+      <button data-tool="library" aria-pressed="false">Watchlist</button>
+      <button data-tool="scan" aria-pressed="false">Scan</button>
+    </div>
+    <div id="focus-line" hidden><div><b id="focus-symbol"></b><span id="focus-price"></span> <span id="focus-asof"></span></div><button type="button" class="text" id="back-to-desk">Back to chart</button></div>
+    <section id="main-desk" class="desk-grid" aria-label="Price and plays">
       <div class="panel chart-panel">
         <div class="line chart-top">
           <div>
@@ -79,6 +101,11 @@
         <details><summary>How to read a play</summary><p>A play is one possible path around the latest price. L marks a long setup and S marks a short one. Each column on the right of the chart uses the same price scale as the candles.</p><p>Reward/risk compares the target distance with the stop distance from entry. A 2R target is twice as far as the stop. Costs, slippage and position size are excluded.</p><div id="play-info"></div></details>
       </aside>
     </section>
+    <div id="planner" hidden></div>
+    <div id="member-library" hidden></div>
+    <div id="pressure-lab" hidden></div>
+    <div id="paper-lab" hidden></div>
+    <div id="scanner" hidden></div>
     <section id="context" class="panel">
       <div id="scores"></div>
       <div><div class="line spread"><h2>Timeframes</h2><span class="caption">Long score / 100</span></div><div id="frames"></div></div>
@@ -102,10 +129,11 @@
       </div>
     </section>
     <details id="methods" class="panel"><summary>Method &amp; limitations</summary><div id="notes"></div></details>
+    <div id="opening-review" hidden></div>
   </div>
   <section id="membership" class="panel">
     <div><span class="cap">SWING SCORE PRO</span><h2>Research by ticker</h2>
-      <p id="offer">Explore six plays on a fictional stock. The preview opens real tickers in TradingView. Both planned memberships add in-app analysis of supported US stocks and ETFs.</p>
+      <p id="offer">Explore six plays on a fictional stock. The preview opens real tickers in TradingView. Try the Planner, pressure analysis and paper replays on simulated data. Both planned memberships add in-app analysis of supported US stocks and ETFs.</p>
       <button data-act="lookup" class="text" type="button">Find a ticker</button>
     </div>
     <div class="pricing">

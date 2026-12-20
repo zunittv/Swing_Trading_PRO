@@ -166,8 +166,12 @@ def main():
     assert "Key terms / what the numbers mean" in js
     assert "Major Buyer Risk" in js and "Minor Seller Risk" in js
     assert "Down Flip" in js and "Pattern Score" in js
-    assert "swing-score-mobile-v67.1" in (BASE/"web"/"service-worker.js").read_text(encoding="utf-8")
-    print("V43 Pattern glossary / reading guide hooks: OK")
+    assert "swing-score-mobile-v67.2" in (BASE/"web"/"service-worker.js").read_text(encoding="utf-8")
+    for name in ("perp-volume.js", "perp-volume.css"):
+        assert name in (BASE/"web"/"service-worker.js").read_text(encoding="utf-8")
+        assert name in (BASE/"web"/"index.html").read_text(encoding="utf-8")
+    assert '#volume' in js and 'Hosted.pauseVolume()' in js
+    print("V67.2 perpetual volume and mobile reading guide hooks: OK")
 
     assert "ZONE_SCHEMA_VERSION = 2" in volume
     assert "normalize_pressure_zone" in volume and "summarize_zone_context" in volume

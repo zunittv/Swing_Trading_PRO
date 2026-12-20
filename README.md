@@ -1,12 +1,20 @@
-# Swing Score Pro Mobile V67.1
+# Swing Score Pro Mobile V67.2
 
 [Open the hosted app](https://swing-trading-pro.onrender.com/) on a phone. Render runs the data and analysis service, so the PC can stay off.
 
 ## Android
 
-Open the link in Chrome and choose **⋮ → Add to Home screen → Install**. If you already installed this address, reopen it while online and reload if prompted. Look for **V67.1** in the header or under **Tools**.
+Open the link in Chrome and choose **⋮ → Add to Home screen → Install**. If you already installed this address, reopen it while online and reload if prompted. Look for **V67.2** in the header or under **Tools**.
 
 The V33 settings key and app identity are preserved. **Tools → Backup & restore → Export settings JSON** saves a local copy of preferences, saved levels and profiles. Keep exported files private. Clearing site data can delete local work. A PC Wi-Fi installation and a Render installation have separate storage.
+
+## Hyperliquid volume
+
+[Open live volume](https://swing-trading-pro.onrender.com/#volume) or expand **Hyperliquid volume** beneath the Desk shortcuts. The same panel is available from **Perps** and **Tools**. Choose a contract and a 1m, 5m or 15m interval. The contract follows the analyzed ticker where there is a match. You can choose a different market without changing your chart. No wallet, key or PC is required.
+
+**Streaming** indicates a direct connection from the device to Hyperliquid. The bright bar, current volume and trade count cover the unfinished candle. **Last / avg** compares the last closed candle with the average of the previous 12 closed candles. Missing data appears as a dash. **Snapshot** means the exchange was reachable over HTTP while streaming was unavailable. The buy/sell split is hidden until trades stream again.
+
+The split measures buyer- and seller-initiated volume since connection, up to 60 seconds. Switching, reconnecting or returning from the background restarts that window. Close the panel or leave the Desk to stop the connection. These are perpetual contract units. They cannot identify stock volume, open interest or trapped positions. Scores, charts, the opening journal and saved trades remain independent.
 
 ## Watchlist opens
 

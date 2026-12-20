@@ -101,6 +101,28 @@ const Hosted=(()=>{
   function gauge(name,value,color){
     return `<div><small>${name} score</small><b style="color:${color}">${f(value,1)}</b><i><em style="color:${color};width:${Math.max(0,Math.min(100,Number(value)||0))}%"></em></i></div>`;
   }
+  // Keep one subscription alive across Desk repaints. Reset the observation
+  // window on a ticker change, a page change or a hidden/backgrounded app.
+  let volume;
+  function pauseVolume(){volume?.follow(volume.symbol,false)}
+  function openVolume(){
+    if(current()!=="desk")showPage("desk");
+    if(!volume)return;
+    volume.box.open=true;
+    window.scrollTo(0,0);
+  }
+  function attachVolume(t){
+    if(!volume){
+      const root=document.createElement("div");
+      root.id="perp-volume";
+      volume=new PerpVolume(root);
+      volume.box.addEventListener("toggle",()=>{
+        if(!volume.box.open&&location.hash==="#volume")history.replaceState(null,"",location.pathname+location.search);
+      });
+    }
+    el("volumeSlot").append(volume.root);
+    volume.follow(t,current()==="desk");
+  }
   function renderDesk(keepEdit=false){
     const typed=el("tickerForm")?.querySelector("input");
     const pending=keepEdit&&typed&&sym(typed.value)!==prefs().ticker?typed.value:"";
@@ -112,16 +134,20 @@ const Hosted=(()=>{
       <button type="button" data-do="star" aria-label="${watch?"Remove from":"Add to"} watchlist" class="${watch?"warn":""}" style="font-size:18px">${watch?"★":"☆"}</button>
       <button class="primary" type="submit" ${loading?"disabled":""}>${loading?"Loading…":"Analyze"}</button>${act("plan","Plan")}</form>
       <div class="open-shortcuts"><button data-bell="desk">Opening scenarios</button><button type="button" data-cloud="show">Watchlist opens</button><button data-bell="timing">News &amp; timing</button></div>
+      <div id="volumeSlot"></div>
       <div id="tickerHint" hidden class="msg">Tap Analyze to load this ticker.</div>
       <div id="deskBody">${problem?`<div class="msg">${esc(problem)} ${d?"Previous snapshot shown below.":""} ${isContract(t)?"":nav("health","Data Health")}</div>`:""}
       ${t==="XAUUSD"&&(problem||loading)?act("openContract","Chart gold perpetual · xyz:GOLD","xyz:GOLD","full stack"):""}
       ${loading?'<p>Loading minute bars and comparing timeframes…</p>':""}
       ${d?summary(d):(!loading?'<div class="panel">Tap Analyze for price history. '+act("preview","Show example")+'</div>':"")}</div>`;
+    attachVolume(d?.demo?"DEMO":t);
     const input=box.querySelector("input");
     input.onfocus=()=>input.select();
     input.oninput=()=>{
       const different=sym(input.value)!==t;
       const submitter=box.querySelector("button[type=submit]");submitter.disabled=loading&&!different;submitter.textContent=submitter.disabled?"Loading…":"Analyze";
+      el("volumeSlot").hidden=different;
+      volume.follow(d?.demo?"DEMO":t,!different&&current()==="desk");
       el("tickerHint").hidden=!different;el("deskBody").hidden=different;
       box.querySelector('[data-do=star]').disabled=different;
       box.querySelector('[data-do=plan]').disabled=different;
@@ -288,10 +314,10 @@ const Hosted=(()=>{
   }
   function renderTools(){
     const sections={
-      "Research":[["cloud","Watchlist opens"],["opening","Opening scenarios"],["home","Strategy center"],["momentum","Momentum"],["timeframes","Timeframes"],["macd","MACD Lab"],["pressure","Volume pressure"],["candle","Candle volume"],["bounce","Bounce ladder"],["inverse","Inverse chart"],["gex","GEX & walls"],["pair","SOXL / SOXS"]],
+      "Research":[["cloud","Watchlist opens"],["opening","Opening scenarios"],["volume","Hyperliquid volume"],["home","Strategy center"],["momentum","Momentum"],["timeframes","Timeframes"],["macd","MACD Lab"],["pressure","Volume pressure"],["candle","Candle volume"],["bounce","Bounce ladder"],["inverse","Inverse chart"],["gex","GEX & walls"],["pair","SOXL / SOXS"]],
       "Planning":[["risk","Risk & positions"],["exit","Exit calculator"],["saved","Saved plays"]],
       "Device":[["health","Data Health"],["learn","Tool guide"],["settings","Settings"],["backup","Backup & restore"]]};
-    el("page-tools").innerHTML='<h2>Tools</h2>'+Object.entries(sections).map(([title,links])=>`<h3>${title}</h3><div class="tool-grid">${links.map(([p,l])=>p==="backup"?act("backup",l):nav(p,l)).join("")}</div>`).join("")+`<div class="panel"><b>Hosted mobile · V67.1</b><p id="versionInfo">${esc(el("apiHealth").title)}</p>${act("installInfo","Install on Android")} ${act("checkUpdate","Check for update")}</div>`;
+    el("page-tools").innerHTML='<h2>Tools</h2>'+Object.entries(sections).map(([title,links])=>`<h3>${title}</h3><div class="tool-grid">${links.map(([p,l])=>["backup","volume"].includes(p)?act(p,l):nav(p,l)).join("")}</div>`).join("")+`<div class="panel"><b>Hosted mobile · V67.2</b><p id="versionInfo">${esc(el("apiHealth").title)}</p>${act("installInfo","Install on Android")} ${act("checkUpdate","Check for update")}</div>`;
   }
 
 
@@ -384,7 +410,7 @@ const Hosted=(()=>{
   }
   function perpSheet(){
     const p=perps();
-    modal("Hyperliquid",`<form id="perpForm">
+    modal("Hyperliquid",`${act("volume","Open Hyperliquid volume","","full stack")}<form id="perpForm">
      ${tick("enabled","Show perpetual quotes",p.enabled)}${tick("follow","Follow the Desk ticker",p.follow)}
      <p>Public contract midpoints, separate from spot and stock prices. They can diverge when exchanges are closed. Charts use completed trades. Perpetual levels and saved plays stay separate from the underlying.</p>
      <h3>Pin up to four contracts</h3><div class="two">${[0,1,2,3].map(i=>`<label>Pin ${i+1}<input list="perpList" name="pin" autocomplete="off" placeholder="Optional" maxlength="55" value="${esc(p.pins[i]||"")}"></label>`).join("")}</div>
@@ -417,7 +443,7 @@ const Hosted=(()=>{
     bulb.title=data?.ok?"Online · "+data.version:"Waiting for Render. Check your connection or retry shortly.";
     bulb.setAttribute("aria-label",bulb.title);
     if(el("versionInfo"))el("versionInfo").textContent=bulb.title;
-    if(data?.ok&&data.version!=="67.1-render-watch")updateBanner();
+    if(data?.ok&&data.version!=="67.2-render-volume")updateBanner();
   }
   function updateBanner(){
     const box=el("updateBox");
@@ -472,6 +498,7 @@ const Hosted=(()=>{
         else if(c.watch.length<25)c.watch.unshift(c.ticker);
         else {toast("Your watchlist holds up to 25 tickers.");return}
         saveState();WatchOpens.changed();renderDesk();break;
+      case "volume":el("sheet").close();showPage("desk");openVolume();break;
       case "openContract":await analyze("HL:"+v);break;
       case "watchOpen":await analyze(v);break;
       case "watchRefresh":renderWatch();break;
@@ -561,5 +588,5 @@ const Hosted=(()=>{
       saveState();close();resetFeed();
     }
   }
-  return {pages,render,start,health,useSymbol};
+  return {pages,render,start,health,useSymbol,pauseVolume,openVolume};
 })();

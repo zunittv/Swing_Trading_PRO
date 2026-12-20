@@ -216,13 +216,14 @@ function showPage(name){
   if(name!=="inverse" && inverseTimer){clearInterval(inverseTimer);inverseTimer=null;}
   document.querySelectorAll(".page").forEach(x=>x.classList.remove("active"));
   const group=name==="cloud"?"watch":["desk","watch","saved"].includes(name)?name:"tools";
-  if(linksReady && ((location.hash==="#watch-opens"&&name!=="cloud")||(location.hash==="#opening"&&name!=="opening"))){
+  if(linksReady && ((location.hash==="#volume"&&name!=="desk")||(location.hash==="#watch-opens"&&name!=="cloud")||(location.hash==="#opening"&&name!=="opening"))){
     history.replaceState(null,"",location.pathname+location.search);
   }
   document.querySelectorAll(".nav button").forEach(x=>x.classList.toggle("active",x.dataset.page===group));
   const page=get(`page-${name}`);
   if(!page)return;
   page.classList.add("active");
+  if(name!=="desk")Hosted.pauseVolume();
   renderPage(name);
   window.scrollTo(0,0);
 }
@@ -1639,11 +1640,12 @@ function renderPage(name){
 Hosted.start();
 linksReady=true;
 function openLinkedPage(){
-  const page=location.hash==="#watch-opens"?"cloud":location.hash==="#opening"?"opening":null;
+  const page=location.hash==="#volume"?"desk":location.hash==="#watch-opens"?"cloud":location.hash==="#opening"?"opening":null;
   if(!page)return;
   closeDrawer();
   if(get("sheet")?.open)get("sheet").close();
   showPage(page);
+  if(location.hash==="#volume")Hosted.openVolume();
 }
 openLinkedPage();
 window.addEventListener("hashchange",openLinkedPage);

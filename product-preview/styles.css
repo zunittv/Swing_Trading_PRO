@@ -251,3 +251,26 @@ dialog .confirm {display:flex;gap:10px}
  .score small {font-size:11px}
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+
+#finder{display:grid;align-items:center;grid-template-columns:1fr auto;gap:12px 20px;padding:16px 19px;margin-bottom:16px}
+#ticker-form,.shortlist{display:flex;align-items:center;gap:8px;min-width:0}
+#ticker-form label{font-size:14px;font-weight:650;white-space:nowrap;margin-right:5px}
+#ticker{text-transform:uppercase;max-width:270px;letter-spacing:.04em;font-family:var(--mono)}
+.shortlist button{min-height:39px;font:600 13px var(--mono);padding:7px 12px;color:var(--mint)}
+#finder p{grid-column:1/-1;margin:0;line-height:1.45}
+#feed-status{color:#bdd0e2;font-size:13px;border-top:1px solid var(--edge);padding:9px 0;line-height:1.6}
+#feed-status .line{flex-wrap:wrap}
+#feed-label{color:#91eccb;font-weight:650}
+#feed-label.lag,#finder-error{color:#ffce89}
+#model-ref{display:block;margin-top:4px}
+#finder-error{font-size:14px}
+@media(max-width:860px){
+ #finder{grid-template-columns:1fr;padding:13px;gap:9px}
+ #ticker-form{display:grid;grid-template-columns:minmax(0,1fr) auto}
+ #ticker-form label{grid-column:1/-1}
+ #ticker{max-width:none}
+ .shortlist{flex-wrap:wrap;gap:5px}
+ .shortlist button{flex:1;padding:7px}
+ #run{font-size:13px;padding:9px 10px}
+}
+@media(max-width:430px){.chart-head{flex-wrap:wrap}.chart-top>div:first-child{min-width:0}.chart-head #asof{font-size:10px}.chart-head .divider:nth-of-type(3){display:none}.chart-head .divider{margin:0}.hero-buttons .icon{display:none}}

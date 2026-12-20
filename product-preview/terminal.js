@@ -11,10 +11,9 @@ const timeText=v=>clock.format(new Date(v));
 const tone=n=>n>=0?"good":"bad";
 const meter=(n,color,label)=>`<meter class="tone${color}" min="0" max="100" value="${Number(n)}" aria-label="${escapeHTML(label)}"></meter>`;
 const minmax=(v,a,b)=>Math.max(a,Math.min(v,b));
-const candles=()=>research.bars.slice(-period*78);
-let period=1,selected=new Set(),research,account,sourceFile,rr=1.5,geometry,index,request=0;
+const candles=()=>period===2?research.bars:research.bars.slice(-(research.sessions?.at(-1)||78));
+let period=1,selected=new Set(),research,account,marketTicker,rr=1.5,geometry,index,request=0;
 let currentEmail="",pending=false;
-if(preview)document.querySelector('a[download]').href="/sample.csv";
 function showMessage(s=""){
   $("flash").textContent=s;
   $("flash").hidden=!s;
@@ -54,7 +53,7 @@ function plot(){
   if(width<150)return;
   const height=width<470?271:width<630?307:339;
   const top=23,bottom=height-61;
-  const values=bars.flatMap(b=>[b.high,b.low]).concat(list.flatMap(p=>[p.entry,p.stop,p.target]));
+  const values=[research.price].concat(bars.flatMap(b=>[b.high,b.low])).concat(list.flatMap(p=>[p.entry,p.stop,p.target]));
   const hi=Math.max(...values),lo=Math.min(...values),margin=Math.max((hi-lo)*.075,.01);
   const left=2,right=width-Math.ceil(price(hi+margin).length*(width<470?6.8:7.6))-16;
   const lane=Math.min(width<470?24:41,(right-left)*.44/Math.max(1,list.length));
@@ -72,21 +71,21 @@ function plot(){
     if(Math.abs(sy-spot)>19)svg+=text(width-4,sy+4,price(value),"#94a9bd","end");
   }
   const maxVol=Math.max(1,...bars.map(b=>b.volume));
-  const cols=Math.max(2,Math.min(6,Math.floor((split-left)/69)));
+  const cols=Math.min(bars.length,Math.max(2,Math.min(6,Math.floor((split-left)/69))));
   for(let i=0;i<cols;i++){
-    const j=Math.round(i*(bars.length-1)/(cols-1)),cx=x(j);
+    const j=cols===1?0:Math.round(i*(bars.length-1)/(cols-1)),cx=x(j);
     svg+=line(cx,top,cx,bottom,"#1d2c39",1,"3 4");
     svg+=text(cx,height-5,timeText(bars[j].time),"#99aec2",i===0?"start":i===cols-1?"end":"middle");
   }
   if(period===2){
-    const center=x(78)-step/2;
+    const splitAt=research.sessions?.[0]||78,center=x(splitAt)-step/2;
     svg+=line(center,top-5,center,height-22,"#66829b",1,"3 3");
-    svg+=text(1,14,dateText(bars[0].time))+text(center+6,14,dateText(bars[78].time));
+    svg+=text(1,14,dateText(bars[0].time))+text(Math.min(center+6,split-50),14,dateText(bars[splitAt].time));
   }
   for(const r of list)svg+=line(0,y(r.entry),split,y(r.entry),r.side==="Long"?"#2e645a":"#83484b",1,"3 5");
   bars.forEach((b,i)=>{
     const cx=x(i),c=b.close>=b.open?mint:coral;
-    const bw=Math.max(.7,step*.65),vh=b.volume/maxVol*30;
+    const bw=Math.min(16,Math.max(.7,step*.65)),vh=b.volume/maxVol*30;
     svg+=line(cx,y(b.high),cx,y(b.low),c,Math.min(1.3,bw))+
       bar(cx-bw/2,y(Math.max(b.open,b.close)),bw,Math.abs(y(b.open)-y(b.close)),c)+
       bar(cx-bw/2,height-23-vh,bw,vh,c,.36);
@@ -111,7 +110,7 @@ function pointer(e){
   if(!geometry)return;
   const {left,split,step,bars}=geometry;
   const px=e.clientX-$("plot").getBoundingClientRect().left;
-  if(px>split){showReadout(bars.length-1,false);return}
+  if(bars.length===1||px>split){showReadout(bars.length-1,false);return}
   showReadout(Math.floor((px-left)/step),true);
 }
 $("plot").onpointerdown=pointer;
@@ -163,7 +162,7 @@ const events=["Whipsaw","Pin","Upper rejection","Lower reclaim","Upside hold","D
 function setOpen(i){
   const ladder=research.opening.ladder;
   i=minmax(i,0,ladder.length-1);
-  const [op,pin,upper,lower,...scores]=ladder[i],gap=100*(op/research.price-1);
+  const [op,pin,upper,lower,...scores]=ladder[i],gap=100*(op/(research.opening_close||research.price)-1);
   $("op-slider").value=i;
   $("op-slider").setAttribute("aria-valuetext",usd(op));
   $("open-price").value=price(op);
@@ -179,28 +178,40 @@ function chooseOpen(v){
 $("op-slider").oninput=e=>setOpen(+e.target.value);
 $("open-price").onchange=e=>chooseOpen(+e.target.value||research.price);
 $("open-price").onkeydown=e=>{if(e.key==="Enter")e.target.blur()};
-function render(data,file=null,minimum=1.5,apply=false){
+function render(data,ticker=null,minimum=1.5,apply=false,auto=false){
   const prev=+$("open-price").value;
-  research=data;sourceFile=file;rr=minimum;
+  research=data;marketTicker=ticker;rr=minimum;
   const {symbol,price:v,asof,change_pct:change,opening:o,synthetic}=data;
   $("loading").hidden=true;$("work").hidden=false;
   $("symbol").textContent=symbol;
   $("asof").textContent=dateText(asof)+", "+new Date(asof).getUTCFullYear();
-  $("source").textContent=synthetic?"Synthetic data":"Imported CSV";
+  $("source").textContent=synthetic?"Synthetic data":"US stocks & ETFs";
+  $("feed-status").hidden=synthetic;
+  $("model-ref").textContent="";
+  if(!synthetic){
+    $("feed-label").textContent=data.market_status;
+    $("feed-label").className=data.market_status==="Delayed"?"lag":"";
+    $("stamp").textContent=data.quote_interval+"m close "+dateText(data.quote_time)+" "+timeText(data.quote_time)+" ET · Chart through "+dateText(asof)+" "+timeText(asof)+" ET";
+    $("model-ref").textContent="Based on the "+dateText(data.opening_ref)+" close of "+usd(data.opening_close)+" and current trend scores.";
+    const td=data.provider==="twelvedata";
+    $("attribution").innerHTML=td?'Data provided by <a href="https://twelvedata.com/" rel="noopener noreferrer" target="_blank">Twelve Data</a>':'Data provided by <a href="https://finazon.io/" rel="noopener noreferrer" target="_blank">Finazon</a>';
+  }
   $("mode").textContent=synthetic?"INTERACTIVE PREVIEW":"MEMBER DESK";
   $("sample").hidden=synthetic;
   $("price").textContent=usd(v);
   $("change").textContent=pct(change);
   $("change").className=tone(change);
   $("change").title="Change from prior session close";
-  $("rr").value=rr;
-  selected=new Set(data.plays.filter(p=>p.eligible).map(p=>p.id));
+  if(!auto){
+    $("rr").value=rr;
+    selected=new Set(data.plays.filter(p=>p.eligible).map(p=>p.id));
+  }
   showPlays();pickPeriod(apply?period:1);context();
   $("op-slider").max=o.ladder.length-1;
   $("low").textContent=usd(o.min);$("high").textContent=usd(o.max);
   $("open-price").min=o.min;$("open-price").max=o.max;
   $("support").textContent=`${o.samples} historical opens · ${preview?1.5:rr}R model. Scenarios can overlap. Scores are not probabilities.`;
-  chooseOpen(apply?prev:o.price);
+  chooseOpen(apply&&prev>=o.min&&prev<=o.max?prev:o.price);
   $("notes").innerHTML=`<p>Long and short scores combine trend and pressure across four timeframes. The 15-minute score carries half of the weight. Alignment measures how strongly the trend directions agree. Timeframe bars show long support.</p>
     <p>The slider snaps to the nearest tested price. Opening levels reference the previous high, low and close. The model blends historical outcomes for similar gaps with the broader sample and adjusts for the current setup.</p>
     <h3>Historical opens</h3>
@@ -213,15 +224,71 @@ function render(data,file=null,minimum=1.5,apply=false){
     <p>Rejection and reclaim require a touch of the upper or lower level followed by a move back of at least 18% of the range by minute 15.</p>`+
     data.notes.map(n=>`<p>${escapeHTML(n)}</p>`).join("");
 }
-async function analyze(file,symbol,minimum,apply=false){
+function finderError(message=""){
+  $("finder-error").textContent=message;
+  $("finder-error").hidden=!message;
+}
+function finderMode(){
+  const enabled=account?.active&&account?.ticker_access;
+  $("run").textContent=enabled?"Analyze":account?.configured?"Sign in":"Open chart";
+  $("finder-info").textContent=enabled
+    ?"Refreshes every minute while visible. US regular hours only. Coverage and delays vary by provider."
+    :account?.configured?(account?.active?"Ticker service unavailable. Contact support.":"Sign in to access member research. DEMO uses synthetic prices.")
+    :"Open a chart on TradingView in another tab. Prices may be delayed. Sample plays here stay on DEMO.";
+  if(account?.configured)$("offer").textContent="Analyze a US stock or ETF by ticker. Compare six setups and test opening scenarios with regular-session candles. Coverage varies by provider.";
+  if(account?.active)$("run").textContent=enabled?"Analyze":"Account";
+  else if(account?.signed_in)$("run").textContent="Account";
+}
+function finder(show){
+  if(modal.open)modal.close();
+  $("finder").hidden=!show;
+  $("lookup").setAttribute("aria-expanded",String(show));
+  if(show){finderMode();$("finder").scrollIntoView({block:"nearest"}); $("ticker").focus()}
+}
+let freshening=false;
+async function analyze(ticker,symbol,minimum,apply=false,auto=false){
   const token=++request;
   const qs=new URLSearchParams({rr:minimum});
-  if(file)qs.set("symbol",symbol);
-  const result=preview&&apply?research:await api(preview?"/samples/1.5.json":(file?"/api/analyze?":"/api/demo?")+qs,file||undefined,!!file);
+  if(ticker)qs.set("symbol",ticker);
+  const result=preview&&apply?research:await api(preview?"/samples/1.5.json":(ticker?"/api/market?":"/api/demo?")+qs,ticker?{}:undefined);
   if(token!==request)return;
   if(preview)result.plays.forEach(r=>r.eligible=r.rr>=minimum);
-  render(result,file,minimum,apply);showMessage();
+  if(ticker&&(result.symbol!==ticker||result.synthetic))throw Error("Could not match this symbol.");
+  render(result,ticker,minimum,apply,auto);showMessage();finderError();
 }
+$("ticker-form").onsubmit=async e=>{
+  e.preventDefault();
+  const sym=$("ticker").value.trim().toUpperCase();
+  $("ticker").value=sym;
+  if(!/^[A-Z][A-Z0-9]{0,6}([.-][A-Z])?$/.test(sym)){
+    finderError("Use a US ticker, for example SOXL or NVDA.");return;
+  }
+  finderError();
+  if(!account?.configured){
+    window.open("https://www.tradingview.com/chart/?symbol="+encodeURIComponent(sym),"_blank","noopener,noreferrer");
+    return;
+  }
+  if(!account?.active||!account?.ticker_access){accountView();return}
+  $("run").disabled=true;$("run").textContent="Loading…";
+  try{await analyze(sym,sym,rr)}
+  catch(err){finderError(sym+" · "+err.message+" The chart below still shows "+(research?.symbol||"the sample")+".")}
+  finally{$("run").disabled=false;finderMode()}
+};
+async function refresh(){
+  if(!marketTicker||!account?.active||document.hidden||pending||freshening||modal.open||$("run").disabled||$("risk").querySelector("button").disabled)return;
+  const symbol=marketTicker;
+  freshening=true;
+  try{
+    await analyze(symbol,symbol,rr,true,true);
+  }catch(err){
+    if(marketTicker===symbol){
+      $("feed-label").textContent="Refresh failed · Last snapshot";
+      $("feed-label").className="lag";showMessage(err.message);
+    }
+  }finally{freshening=false}
+}
+setInterval(refresh,60000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()});
 async function demo(){
   try{await analyze(null,"DEMO",1.5)}
   catch(e){$("loading").hidden=false;$("loading").innerHTML=`${escapeHTML(e.message)} <button data-act="sample">Retry sample</button>`}
@@ -230,7 +297,7 @@ $("risk").onsubmit=async e=>{
   e.preventDefault();
   const button=e.target.querySelector("button");
   button.disabled=true;
-  try{await analyze(sourceFile,research.symbol,+$("rr").value,true)}
+  try{await analyze(marketTicker,research.symbol,+$("rr").value,true)}
   catch(err){$("eligible").textContent=err.message;$("rr").value=rr}
   finally{button.disabled=false}
 };
@@ -254,13 +321,13 @@ async function loadAccount(){
   if(preview||a.amount!==299||!["CAD","USD"].includes(a.currency)){
     a.configured=false;a.active=false;a.signed_in=false;
   }
-  account=a;
+  account=a;finderMode();
   document.querySelectorAll(".currency").forEach(el=>el.textContent=a.currency==="USD"?"USD":"CAD");
   $("account").querySelector("span").textContent=a.signed_in?"Account":a.configured?"Sign in":"Preview";
   $("join").textContent=a.signed_in?"Open account":a.configured?"Get started":"Explore preview";
-  $("billing-state").textContent=!a.configured?"Preview only · Billing is off":a.test_mode?"Test mode · No live billing":a.active?"Your membership is active":"Monthly subscription · Cancel in your account";
-  if(!a.active&&sourceFile){
-    request++;sourceFile=null;research=null;
+  $("billing-state").textContent=!a.configured?"Preview only · Billing is off":a.test_mode?"Test mode · No live billing":a.active?"Your membership is active":a.sales_open===false?"New subscriptions paused":"Monthly subscription · Cancel in your account";
+  if((!a.active||!a.ticker_access)&&marketTicker){
+    request++;marketTicker=null;research=null;
     $("work").hidden=true;$("loading").hidden=false;
     await demo();
   }
@@ -275,9 +342,9 @@ function accountView(){
   const test=a.test_mode?'<p class="good">Test mode · Use test details only.</p>':"";
   const legal='<p>Review the <a href="/terms">terms</a> and <a href="/privacy">privacy notice</a>.</p>';
   if(!a.configured){
-    openModal("Membership preview",price+`<p>Explore the full sample desk, compare all six plays and adjust the opening price. Subscriber CSV imports and payments are currently off.</p>
+    openModal("Membership preview",price+`<p>Explore the full sample desk, compare all six plays and adjust the opening price. Ticker analysis and payments are currently off. The ticker finder opens a separate TradingView chart.</p>
        <button data-act="explore" class="accent">Explore the sample</button>
-       <p><a download href="${preview?"/sample.csv":"/api/sample.csv"}">Download sample CSV</a></p>`);
+       <p>When membership opens, enter a ticker to analyze it directly.</p>`);
     return;
   }
   if(!a.signed_in){
@@ -290,16 +357,8 @@ function accountView(){
   const portal=a.can_manage?'<button data-act="portal">Manage billing &amp; cancellation</button>':"";
   const status=a.active?(a.status==="canceling"?"Cancels at the end of this period":"Membership active"):a.status==="past_due"?"Payment past due":"Membership inactive";
   const terms=`<form id="checkout-form"><label class="confirm"><input type="checkbox" required>I agree to the monthly subscription and terms. Stripe will charge $2.99 ${a.currency} each month until I cancel. Applicable taxes may apply.</label>${legal}<button type="submit" class="accent">Continue to Stripe</button></form>`;
-  const content=a.active?'<button data-act="import" class="accent">Import CSV</button>':buy?terms:'<p>Check your billing status before continuing. New payments may take a moment to appear.</p><button data-act="retry-account">Refresh access</button>';
+  const content=a.active?'<button data-act="lookup" class="accent">Find ticker</button>':buy?(a.sales_open===false?'<p>New subscriptions are paused.</p>':terms):'<p>Check your billing status before continuing. New payments may take a moment to appear.</p><button data-act="retry-account">Refresh access</button>';
   openModal("Your account",test+`<p>${escapeHTML(a.email)}<br><b>${status}</b></p>${price}${content}${portal}<button class="text" data-act="logout">Sign out</button>`);
-}
-function uploadView(){
-  openModal("Import stock candles",`<p>Use one USD stock or ETF per file. Include 5 to 64 complete regular sessions, with 78 five-minute bars per session starting from 9:30 to 15:55 Eastern.</p>
-    <p>Include timestamp, open, high, low, close and volume. Use a UTF-8 CSV, up to 1 MiB and 5,000 rows. <a download href="/api/sample.csv">Sample CSV</a></p>
-    <form id="file-form"><label>Symbol<input pattern="[A-Za-z][A-Za-z0-9.\\-]{0,11}" maxlength="12" name="symbol" autocomplete="off" spellcheck="false" required></label>
-    <label>Choose a CSV<input type="file" name="file" accept=".csv,text/csv" required></label>
-    <small>Only upload market data you are allowed to use. No account statements. The server processes your file on import and whenever you reapply reward/risk.</small>
-    <button type="submit" class="accent">Analyze candles</button></form>`);
 }
 async function redirect(target){
   const {url}=await api("/api/"+target,{});
@@ -334,11 +393,6 @@ modal.onsubmit=e=>{
       currentEmail="";await loadAccount();accountView();
     }else if(form.id==="checkout-form"){
       await redirect("checkout");
-    }else if(form.id==="file-form"){
-      const file=values.get("file");
-      if(!file.name.toLowerCase().endsWith(".csv")||file.size>1048576||!file.size)throw Error("Choose a nonempty CSV up to 1 MiB.");
-      await analyze(file,values.get("symbol").trim().toUpperCase(),rr);
-      modal.close();$("desk").scrollIntoView();
     }
   },e.submitter);
 };
@@ -346,6 +400,8 @@ document.addEventListener("click",e=>{
   const b=e.target.closest("button");
   if(!b)return;
   const {act,play,period:days}=b.dataset;
+  if(b.dataset.ticker){$("ticker").value=b.dataset.ticker;finderError();$("ticker").focus();return}
+  if(act==="lookup"){finder(b.id!=="lookup"||$("finder").hidden);return}
   if(days){pickPeriod(+days);return}
   if(play){
     if(selected.has(play))selected.delete(play);else selected.add(play);
@@ -357,16 +413,15 @@ document.addEventListener("click",e=>{
     selected=selected.size===research.plays.length?new Set():new Set(research.plays.map(r=>r.id));
     refreshPlays();return;
   }
-  if(act==="reset-open"){chooseOpen(research.price);return}
+  if(act==="reset-open"){chooseOpen(research.opening_close||research.price);return}
   if(act==="explore"){modal.close();$("desk").scrollIntoView();return}
   if(act==="sample"){demo();return}
   processAction(async()=>{
-    if(act==="account"||act==="retry-account"||act==="import"){
+    if(act==="account"||act==="retry-account"){
       if(!account||act==="retry-account"||account.configured){
         try{await loadAccount()}catch{account=null}
       }
-      if(act==="import"&&account?.active&&account.configured)uploadView();
-      else accountView();
+      accountView();
     }else if(act==="portal"){
       await redirect("portal");
     }else if(act==="logout"){
@@ -379,6 +434,7 @@ async function init(){
   const billing=new URLSearchParams(location.search).get("billing");
   if(billing&&!preview)history.replaceState(null,"","/");
   await Promise.all([demo(),loadAccount().catch(()=>{account=null})]);
+  if(account?.active&&account?.ticker_access){$("finder").hidden=false;$("lookup").setAttribute("aria-expanded","true")}
   if(!billing||!account?.configured)return;
   if(billing==="cancel")showMessage("Checkout closed. Open Account to check membership.");
   if(billing==="portal")accountView();
@@ -389,7 +445,7 @@ async function init(){
       await new Promise(resolve=>setTimeout(resolve,5000));
       try{await loadAccount()}catch{break}
     }
-    showMessage(account?.active?"Membership active. You can now import your CSV.":"Access is still pending. Refresh your account in a moment.");
+    showMessage(account?.active?"Membership active. Find a ticker to start your research.":"Access is still pending. Refresh your account in a moment.");
   }
 }
 init();

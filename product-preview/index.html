@@ -12,7 +12,6 @@
 <body data-preview>
 <svg aria-hidden="true" width="0" height="0" class="sprites" xmlns="http://www.w3.org/2000/svg">
  <symbol id="logo" viewBox="0 0 36 36"><rect x="0" y="0" rx="10" width="36" height="36" fill="#72ecc6"/><path d="M7 23 14 16 20 20 29 10M21 10H29V18M7 16 14 9" stroke-width="3.3" stroke-linecap="square" stroke-linejoin="round" stroke="#0b2926" fill="none"/></symbol>
- <symbol id="upload" viewBox="0 0 24 24"><path d="M12 16V3M6 9l6-6 6 6M4 15v5h16v-5"/></symbol>
  <symbol id="arr" viewBox="0 0 24 24"><path d="M4 12h15M13 5l7 7-7 7"/></symbol>
  <symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-9 16-9 16 0"/></symbol>
  <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
@@ -34,7 +33,17 @@
       <h1>One chart. <span>Six plays.</span></h1>
       <p>Compare entries, stops and targets. Then test how a different open changes the setup.</p>
     </div>
-    <div class="hero-buttons"><button id="sample" data-act="sample" hidden>Load demo</button><button class="accent" id="import" data-act="import"><svg class="icon"><use href="#upload"/></svg>Import CSV</button></div>
+    <div class="hero-buttons"><button class="accent" id="lookup" data-act="lookup" aria-controls="finder" aria-expanded="false"><svg class="icon"><use href="#chart"/></svg>Find ticker</button></div>
+  </section>
+  <section class="panel" id="finder" hidden aria-label="Find a ticker">
+    <form id="ticker-form">
+      <label for="ticker">US stock or ETF</label>
+      <input id="ticker" name="symbol" placeholder="Ticker" maxlength="9" required autocapitalize="characters" autocomplete="off" spellcheck="false">
+      <button id="run" class="accent" type="submit">Open chart</button>
+    </form>
+    <div class="shortlist" aria-label="Quick symbols"><button data-ticker="NVDA">NVDA</button><button data-ticker="SOXL">SOXL</button><button data-ticker="ORCL">ORCL</button><button data-ticker="SPY">SPY</button></div>
+    <p class="hint" id="finder-info">Opens a separate TradingView chart. The six sample plays below stay on DEMO.</p>
+    <p id="finder-error" role="alert" hidden></p>
   </section>
   <noscript>Please enable JavaScript to use the interactive preview.</noscript>
   <section id="loading" class="panel" role="status">Loading the sample session…</section>
@@ -47,6 +56,10 @@
             <div class="quote"><strong id="price"></strong> <span id="change"></span></div>
           </div>
           <div id="period" role="group" aria-label="Chart range" class="seg"><button data-period="1" aria-pressed="true">1D</button><button data-period="2" aria-pressed="false">2D</button></div>
+        </div>
+        <div id="feed-status" hidden>
+          <span id="feed-label"></span> · <span id="stamp"></span>
+          <div class="line spread"><span id="attribution"></span><button type="button" class="text" data-act="sample" id="sample" hidden>Load demo</button></div>
         </div>
         <div id="readout"></div>
         <div id="plot" tabindex="0" role="slider" aria-label="Explore candles with the arrow keys" aria-valuemin="1"></div>
@@ -73,7 +86,7 @@
     <section id="opening" class="panel">
       <div class="scenario">
         <div class="line spread"><h2><svg class="icon"><use href="#clock"/></svg>Opening lab</h2><button class="text" data-act="reset-open">Reset</button></div>
-        <p class="hint">Drag to test a hypothetical opening price.</p>
+        <p class="hint">Drag to test a hypothetical opening price. <span id="model-ref"></span></p>
         <div class="line spread">
           <label for="open-price">Assumed open</label>
           <input type="number" id="open-price" inputmode="decimal" step="any">
@@ -91,16 +104,16 @@
     <details id="methods" class="panel"><summary>Method &amp; limitations</summary><div id="notes"></div></details>
   </div>
   <section id="membership" class="panel">
-    <div><span class="cap">SWING SCORE PRO</span><h2>Research with your own data</h2>
-      <p>Bring your five-minute stock candles into the same desk. Members can compare plays and model opening scenarios using a CSV export.</p>
-      <a href="/sample.csv" download>Download sample CSV</a>
+    <div><span class="cap">SWING SCORE PRO</span><h2>Research by ticker</h2>
+      <p id="offer">Try all six plays with synthetic data. The planned membership adds automatic stock and ETF analysis by ticker. No file upload needed.</p>
+      <button data-act="lookup" class="text" type="button">Find a ticker</button>
     </div>
     <div class="pricing"><div><strong class="amount">$2.99</strong> <span class="currency">CAD</span> / month</div>
       <button class="accent" id="join" data-act="account">View membership</button>
       <small id="billing-state">Preview only · Billing is off</small>
     </div>
   </section>
-  <p class="disclaimer">Research and education only. Prices come from a synthetic example or an uploaded file. No live quotes or trade execution. Scores describe a model and do not predict your returns.</p>
+  <p class="disclaimer">Research and education only. DEMO uses fictional prices. Provider data may be delayed or incomplete. No order execution. Scores do not predict returns.</p>
 </main>
 <footer class="wrap"><span>Swing Score Pro</span><a href="/terms">Terms</a><a href="/privacy">Privacy</a><button data-act="account" class="text">Account</button></footer>
 <dialog id="modal" aria-labelledby="modal-title">

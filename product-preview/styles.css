@@ -142,12 +142,22 @@ meter::-moz-meter-bar {background:var(--tone);border-radius:6px}
 #methods summary {font-size:14px;padding:16px 0}
 .counts {display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:8px;margin:10px 0 15px;padding:0;list-style:none}
 .counts li {display:flex;justify-content:space-between;background:#172533;border-radius:7px;padding:8px 12px;font-size:14px}
-#membership {background:linear-gradient(110deg,#10282a,#101c25);border-color:#274344;grid-template-columns:1.6fr 1fr;align-items:center;padding:32px}
+#membership {background:linear-gradient(110deg,#10282a,#101c25);border-color:#274344;grid-template-columns:minmax(0,1.2fr) minmax(300px,1fr);align-items:center;padding:32px}
 #membership h2 {font-size:25px;margin:7px 0}
 #membership a {display:inline-block;font-size:14px;margin-top:15px}
-.pricing {text-align:center;font-size:15px;color:var(--soft)}
-.amount {font-size:35px;color:var(--text);letter-spacing:-.05em}
-.pricing button {display:flex;margin:8px auto}
+.pricing {text-align:center;font-size:15px;color:var(--soft);min-width:0}
+.pricing button {display:flex;margin:12px auto 6px;width:100%}
+#member-summary {font-size:18px;color:var(--text);font-weight:650}
+.plan-options {border:none;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));min-width:0;gap:9px;margin:0;text-align:left}
+.plan-options legend {font-size:13px;color:#c4d5e1;padding:0 0 8px}
+.plan-options label {display:grid;grid-template-columns:16px minmax(0,1fr);gap:5px 8px;align-items:center;cursor:pointer;min-width:0;background:#0e1925;border:1px solid #344a5c;color:#cfdfed;border-radius:11px;margin:0;padding:12px 13px;font-size:14px;font-weight:600}
+.plan-options label:hover {border-color:#79b9b1}
+.plan-options label:has(:checked) {border-color:var(--mint);background:#133632;color:var(--mint)}
+.plan-options input {width:16px;height:16px;min-height:0;margin:0;padding:0;accent-color:var(--mint);cursor:pointer}
+.plan-options label>span:last-child {grid-column:1/-1;font-size:11px;color:#afd0d7;font-weight:500}
+.plan-options .amount {font-size:23px;color:var(--text);letter-spacing:-.04em;margin-right:1px}
+.plan-options small {grid-column:1/-1;line-height:1.45;font-size:13px;margin:0}
+.plan-options small strong {color:var(--mint)}
 .disclaimer {line-height:1.65;margin:19px 0 26px}
 footer {border-top:1px solid var(--edge);padding:20px 0 30px;gap:20px;font-size:14px;color:var(--soft)}
 footer span {margin-right:auto}
@@ -160,9 +170,24 @@ dialog label,dialog small {display:block;margin:12px 0}
 dialog label {font-size:14px}
 dialog input {margin-top:5px}
 dialog button:not(.plain) {width:100%;margin-top:9px}
-dialog .amount {font-size:28px}
-dialog .confirm {display:flex;gap:10px}
-.confirm input {width:18px;min-height:18px;flex-shrink:0;accent-color:var(--mint)}
+dialog .plan-options {margin:15px 0}
+dialog .confirm {display:flex;align-items:flex-start;gap:10px;cursor:pointer}
+.confirm input {width:18px;height:18px;min-height:18px;flex-shrink:0;accent-color:var(--mint);margin-top:2px;cursor:pointer}
+dialog button:not(.plain) {white-space:normal}
+@media (max-width:740px){
+ #membership {grid-template-columns:minmax(0,1fr);gap:20px}
+ #membership>div+div::before {display:none}
+ .pricing {border-top:1px solid #294145;padding-top:14px}
+}
+@media (max-width:420px){
+ dialog {padding:17px}
+ .plan-options {gap:7px}
+ .plan-options label {padding:10px 8px;gap:5px 6px}
+ .plan-options .amount {font-size:20px}
+}
+@media (max-width:318px){
+ .plan-options {grid-template-columns:minmax(0,1fr)}
+}
 @media (min-width:1101px){
  .chart-panel {display:flex;flex-direction:column}
  .chart-panel .key {margin-top:auto;padding-top:12px}
@@ -230,9 +255,6 @@ dialog .confirm {display:flex;gap:10px}
  #scores {gap:11px}
  #levels b {font-size:16px}
  .caption {font-size:12px}
- #membership {grid-template-columns:auto;gap:20px}
- #membership>div+div::before {display:none}
- .pricing {border-top:1px solid #294145;padding-top:14px}
  #methods {padding:0 14px;margin-top:12px}
  footer {gap:13px;flex-wrap:wrap}
  footer,footer a {font-size:13px}

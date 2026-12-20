@@ -181,6 +181,7 @@ $("open-price").onkeydown=e=>{if(e.key==="Enter")e.target.blur()};
 function render(data,ticker=null,minimum=1.5,apply=false,auto=false){
   const prev=+$("open-price").value;
   research=data;marketTicker=ticker;rr=minimum;
+
   const {symbol,price:v,asof,change_pct:change,opening:o,synthetic}=data;
   $("loading").hidden=true;$("work").hidden=false;
   $("symbol").textContent=symbol;
@@ -235,7 +236,9 @@ function finderMode(){
     ?"Refreshes every minute while visible. US regular hours only. Coverage and delays vary by provider."
     :account?.configured?(account?.active?"Ticker service unavailable. Contact support.":"Sign in to access member research. DEMO uses synthetic prices.")
     :"Open a chart on TradingView in another tab. Prices may be delayed. Sample plays here stay on DEMO.";
-  if(account?.configured)$("offer").textContent="Analyze a US stock or ETF by ticker. Compare six setups and test opening scenarios with regular-session candles. Coverage varies by provider.";
+  if(account?.configured)$("offer").textContent=account.ticker_access
+    ?"Compare six setups and test opening scenarios for supported US stocks and ETFs. Analysis uses regular-session data. Coverage and delays vary."
+    :"Ticker analysis is currently unavailable. You can still explore the sample using fictional prices.";
   if(account?.active)$("run").textContent=enabled?"Analyze":"Account";
   else if(account?.signed_in)$("run").textContent="Account";
 }
@@ -309,23 +312,61 @@ function openModal(title,body){
   $("modal-body").innerHTML=body;
   $("modal-error").hidden=true;
   if(!modal.open)modal.showModal();
-  const first=modal.querySelector("input")||modal.querySelector("#modal-body button");
+  const first=modal.querySelector("input[autocomplete],input[type=radio]:checked")||modal.querySelector("#modal-body button");
   if(first)first.focus();
 }
 function modalError(message){
   $("modal-error").hidden=false;
   $("modal-error").textContent=message;
 }
+const rates={monthly:429,yearly:4299};
+let selectedPlan="monthly";
+function rateText(plan,a){
+  return usd(rates[plan]/100)+" "+a.currency+" per "+(plan==="yearly"?"year":"month");
+}
+function canSell(a){
+  return a.configured&&a.sales_open===true&&a.amount===rates.monthly&&canDisplay(a);
+}
+function planChoices(){
+  const options=$("plan-options").cloneNode(true);
+  options.removeAttribute("id");
+  options.hidden=false;
+  for(const input of options.querySelectorAll("input")){
+    input.name="plan";
+    input.toggleAttribute("checked",input.value===selectedPlan);
+  }
+  return options.outerHTML;
+}
+function agreement(){
+  const consent=$("agreement");
+  if(!consent)return;
+  $("accept").checked=false;
+  consent.textContent=(account.test_mode?"I agree to test a subscription for ":"I agree to the terms and recurring charges of ")+
+    rateText(selectedPlan,account)+(account.test_mode?". No real payment will be taken.":" plus applicable taxes until I cancel in Account.");
+}
+document.addEventListener("change",e=>{
+  const input=e.target;
+  if(!input.matches(".plan-options input[type=radio]")||!Object.hasOwn(rates,input.value))return;
+  selectedPlan=input.value;
+  for(const radio of document.querySelectorAll(".plan-options input"))radio.checked=radio.value===selectedPlan;
+  agreement();
+});
 async function loadAccount(){
   const a=await api(preview?"/samples/account.json":"/api/account");
-  if(preview||a.amount!==299||!["CAD","USD"].includes(a.currency)){
+  if(preview){
     a.configured=false;a.active=false;a.signed_in=false;
   }
   account=a;finderMode();
   document.querySelectorAll(".currency").forEach(el=>el.textContent=a.currency==="USD"?"USD":"CAD");
   $("account").querySelector("span").textContent=a.signed_in?"Account":a.configured?"Sign in":"Preview";
-  $("join").textContent=a.signed_in?"Open account":a.configured?"Get started":"Explore preview";
-  $("billing-state").textContent=!a.configured?"Preview only · Billing is off":a.test_mode?"Test mode · No live billing":a.active?"Your membership is active":a.sales_open===false?"New subscriptions paused":"Monthly subscription · Cancel in your account";
+  $("join").textContent=a.signed_in?"Open account":!a.configured?"View membership":canSell(a)?"Get started":"Sign in";
+  $("plan-options").hidden=!!a.active||a.configured&&!canSell(a);
+  $("member-summary").hidden=!a.active;
+  $("member-summary").textContent=a.active&&Object.hasOwn(rates,a.plan)&&canDisplay(a)
+    ?(a.plan==="yearly"?"Yearly":"Monthly")+" · "+rateText(a.plan,a):"Membership active";
+  const state=a.active?(a.status==="canceling"?"Cancellation scheduled":"Membership active")
+    :!a.configured?"Preview only · Billing is off":!canSell(a)?"New subscriptions paused":"Renews automatically · Cancel in Account";
+  $("billing-state").textContent=(a.test_mode?"Test mode · No live billing · ":"")+state;
   if((!a.active||!a.ticker_access)&&marketTicker){
     request++;marketTicker=null;research=null;
     $("work").hidden=true;$("loading").hidden=false;
@@ -333,35 +374,50 @@ async function loadAccount(){
   }
   return a;
 }
+function canDisplay(a){
+  return ["CAD","USD"].includes(a.currency)&&a.plans?.monthly===rates.monthly&&a.plans?.yearly===rates.yearly;
+}
 function accountView(){
   const a=account;
   if(!a){
     openModal("Account unavailable",'<p>We could not verify access. The interactive sample is still available.</p><button data-act="retry-account">Try again</button>');return;
   }
-  const price=`<p><strong class="amount">$2.99</strong> ${a.currency==="USD"?"USD":"CAD"} / month</p>`;
-  const test=a.test_mode?'<p class="good">Test mode · Use test details only.</p>':"";
-  const legal='<p>Review the <a href="/terms">terms</a> and <a href="/privacy">privacy notice</a>.</p>';
+  const test=a.test_mode?'<p class="good">Test mode · Use test details only. No live billing.</p>':"";
+  const legal='<p>Review the <a href="/terms" target="_blank" rel="noopener">terms</a> and <a href="/privacy" target="_blank" rel="noopener">privacy notice</a>.</p>';
   if(!a.configured){
-    openModal("Membership preview",price+`<p>Explore the full sample desk, compare all six plays and adjust the opening price. Ticker analysis and payments are currently off. The ticker finder opens a separate TradingView chart.</p>
-       <button data-act="explore" class="accent">Explore the sample</button>
-       <p>When membership opens, enter a ticker to analyze it directly.</p>`);
+    openModal("Membership preview",`<p>Compare the proposed prices. Sign-in and payments are off.</p>${planChoices()}
+       <p>Explore six plays and test opening prices on a fictional stock. The ticker finder opens a separate TradingView chart. In-app stock analysis is unavailable in this preview.</p>
+       <button data-act="explore" class="accent">Explore the sample</button>`);
     return;
   }
+  const paused='<p>New subscriptions are paused. Existing members can still manage billing.</p>';
   if(!a.signed_in){
-    openModal("Access Swing Score Pro",test+price+`<p>Sign in with a one-time code. Verifying your email will not start a subscription.</p>
+    openModal("Access Swing Score Pro",test+(canSell(a)?planChoices():paused)+`<p>Sign in with a one-time code. Verifying your email is free.</p>
        <form id="email-form"><label>Email address<input type="email" name="email" autocomplete="email" maxlength="254" required></label>
        <button class="accent" type="submit">Email my code</button></form>${legal}`);
     return;
   }
   const buy=["none","canceled","incomplete_expired"].includes(a.status);
   const portal=a.can_manage?'<button data-act="portal">Manage billing &amp; cancellation</button>':"";
-  const status=a.active?(a.status==="canceling"?"Cancels at the end of this period":"Membership active"):a.status==="past_due"?"Payment past due":"Membership inactive";
-  const terms=`<form id="checkout-form"><label class="confirm"><input type="checkbox" required>I agree to the monthly subscription and terms. Stripe will charge $2.99 ${a.currency} each month until I cancel. Applicable taxes may apply.</label>${legal}<button type="submit" class="accent">Continue to Stripe</button></form>`;
-  const content=a.active?'<button data-act="lookup" class="accent">Find ticker</button>':buy?(a.sales_open===false?'<p>New subscriptions are paused.</p>':terms):'<p>Check your billing status before continuing. New payments may take a moment to appear.</p><button data-act="retry-account">Refresh access</button>';
-  openModal("Your account",test+`<p>${escapeHTML(a.email)}<br><b>${status}</b></p>${price}${content}${portal}<button class="text" data-act="logout">Sign out</button>`);
+  const status=a.active?(a.status==="canceling"?"Cancellation scheduled":"Membership active"):a.status==="past_due"?"Payment past due":"Membership inactive";
+  let content;
+  if(a.active){
+    const current=Object.hasOwn(rates,a.plan)&&canDisplay(a)?`<p>${rateText(a.plan,a)}</p>`:"";
+    const until=a.paid_until>0?`<p>${a.status==="canceling"?"Access ends":"Current period ends"} ${new Date(a.paid_until*1000).toLocaleString()} local time.</p>`:"";
+    content=current+until+(a.ticker_access?'<button data-act="lookup" class="accent">Find ticker</button>':'<p>Ticker analysis is temporarily unavailable. Please contact support.</p>');
+  }else if(buy){
+    content=canSell(a)?`<form id="checkout-form">${planChoices()}${legal}
+      <label class="confirm"><input type="checkbox" id="accept" required><span id="agreement" aria-live="polite"></span></label>
+      <button type="submit" class="accent">Continue to Stripe</button></form>`:paused;
+  }else{
+    content='<p>Check your billing status before continuing. New payments may take a moment to appear.</p><button data-act="retry-account">Refresh access</button>';
+  }
+  openModal("Your account",test+`<p>${escapeHTML(a.email)}<br><b>${status}</b></p>${content}${portal}<button class="text" data-act="logout">Sign out</button>`);
+  agreement();
 }
-async function redirect(target){
-  const {url}=await api("/api/"+target,{});
+async function redirect(target,plan){
+  const query=target==="checkout"?"?plan="+encodeURIComponent(plan):"";
+  const {url}=await api("/api/"+target+query,{});
   const dest=new URL(url);
   const host=target==="portal"?"billing.stripe.com":"checkout.stripe.com";
   if(dest.origin!=="https://"+host||dest.username||dest.password)throw Error("Unable to open Stripe securely.");
@@ -392,7 +448,12 @@ modal.onsubmit=e=>{
       await api("/api/auth/verify",{email:currentEmail,code:values.get("code")});
       currentEmail="";await loadAccount();accountView();
     }else if(form.id==="checkout-form"){
-      await redirect("checkout");
+      const plan=values.get("plan");
+      if(!canSell(account)||!Object.hasOwn(rates,plan)||plan!==selectedPlan||!$("accept").checked)
+        throw Error("Review the price and confirm your chosen billing period.");
+      const options=form.querySelector("fieldset");
+      options.disabled=true;
+      try{await redirect("checkout",plan)}finally{options.disabled=false}
     }
   },e.submitter);
 };
@@ -445,7 +506,8 @@ async function init(){
       await new Promise(resolve=>setTimeout(resolve,5000));
       try{await loadAccount()}catch{break}
     }
-    showMessage(account?.active?"Membership active. Find a ticker to start your research.":"Access is still pending. Refresh your account in a moment.");
+    showMessage(!account?.active?"Access is still pending. Refresh your account in a moment."
+      :account.ticker_access?"Membership active. Find a ticker to start your research.":"Membership active. Ticker analysis is currently unavailable.");
   }
 }
 init();

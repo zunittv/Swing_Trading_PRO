@@ -44,7 +44,7 @@ from live_macd_overlay import analyze_live_macd_overlay, ALL_TIMEFRAMES as LIVE_
 BASE = Path(__file__).resolve().parent
 WEB = BASE / "web"
 _CREATED_FRONTEND_FILES = ensure_frontend(WEB)
-APP_VERSION = "66.1-render-open"
+APP_VERSION = "67.0-render-watch"
 NY = "America/New_York"
 
 DEFAULT_SCANNER_CONFIG = {
@@ -71,7 +71,10 @@ DEFAULT_SCANNER_CONFIG = {
     "scanner_late_rsi14": 72.0,
 }
 
+from opening_lab.cloud import router as watch_api, lifespan
+
 app = FastAPI(
+    lifespan=lifespan,
     title="Swing Score Pro Mobile API",
     version=APP_VERSION,
     docs_url="/api/docs",
@@ -82,6 +85,7 @@ from hosted_desk import router as desk_api
 app.include_router(desk_api)
 from opening_lab.hosted import router as opening_api
 app.include_router(opening_api)
+app.include_router(watch_api)
 app.add_middleware(GZipMiddleware, minimum_size=1800)
 
 

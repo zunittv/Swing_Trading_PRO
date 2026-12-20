@@ -50,3 +50,13 @@
 .op-events a{color:#dcedff;text-decoration:underline;text-decoration-color:#597da0;text-underline-offset:3px}
 .op-fold svg{display:block;width:100%;max-width:540px;margin:auto}
 @media(max-width:365px){.op-score{font-size:13px}.lab .op-tabs button{font-size:12px}#page-opening .between{gap:4px}.open-shortcuts span{display:none}}
+#page-cloud{font-size:14px;line-height:1.5;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#page-cloud p,#page-cloud small,#cloudHint{font-size:13px;color:#bfd4e8}
+#page-cloud .warn{color:#ffd283}
+#page-cloud .up{color:var(--green)}
+#page-cloud button{min-height:44px}
+#page-cloud .between{flex-wrap:wrap}
+#page-cloud .cloud-row summary{font-size:15px;padding-block:17px}
+.cloud-row summary span{float:right;text-transform:capitalize;color:#c4d8ed;font-size:14px}
+#cloudNotice:empty{display:none}
+#cloudHint{max-width:55%;white-space:normal}

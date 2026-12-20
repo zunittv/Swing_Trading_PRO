@@ -1,0 +1,25 @@
+name: Opening journal
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '31,48 8 * * 1-5'
+      timezone: America/New_York
+    - cron: '9,26,36,46 9 * * 1-5'
+      timezone: America/New_York
+    - cron: '2,21,48 10 * * 1-5'
+      timezone: America/New_York
+permissions: {}
+concurrency:
+  group: swing-opening-journal
+  cancel-in-progress: false
+jobs:
+  review:
+    if: github.repository == 'zunittv/Swing_Trading_PRO'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ask Render to process due forecasts and completed opening candles
+        run: |
+          curl --fail --silent --show-error --request POST --retry 2 --retry-delay 8 \
+            --max-time 85 --retry-max-time 210 \
+            https://swing-trading-pro.onrender.com/api/opening/cloud/tick

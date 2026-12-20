@@ -89,7 +89,7 @@ const Opening=(()=>{
     }
     return {op,scores,hit,pin,high,low,bars:bars.length,done:bars.length===6};
   }
-  function savedCard(r){
+  function savedCard(r,cloud=false,available=true){
     const a=r.actual||{}, d=r.details;
     return `<article class="panel"><div class="between"><b>${esc(r.symbol)} · ${esc(r.day)}</b><span class="op-tag">${esc(r.name)}</span></div>
     <p>${esc(timeET(r.created))} · ${r.rr}R · ${r.unwind}% exits · ±${r.span}%<br>${esc(d.side)}${d.hv_pct?" · "+d.hv_pct+"% volatility estimate":""}${d.iv?" · "+d.dte+" days · "+d.iv+"% IV":""}</p>
@@ -98,7 +98,7 @@ const Opening=(()=>{
       ${labels.map((name,i)=>`<div class="op-verdict"><span>${name}</span><b>${a.scores[i]}/100</b>
         <span>${a.hit[i]==null?(a.done?"Unclear":"Pending"):a.hit[i]?"Yes":"No"}</span></div>`).join("")}`:
       `<p>${esc(a.reason||"Waiting for the regular open.")}</p>`}
-    ${action("restore-"+r.id,"Explore saved map","full")}</article>`;
+    ${r.cloudArchive?"<small>Render · archived scores</small>":cloud?(available?`<button type="button" class="full" data-cloud="map" data-symbol="${esc(r.symbol)}" data-id="${esc(r.id)}" data-open="${a.op||0}">Explore frozen map</button>`:"<small>Full map archived · scores retained</small>"):action("restore-"+r.id,"Explore saved map","full")}</article>`;
   }
   function journal(rows){
     const taken=new Set(), history={};
@@ -115,9 +115,9 @@ const Opening=(()=>{
     }
     const tally=Object.entries(history).map(([name,stats])=>Charts.values(["Event","Occurred","Graded","Avg score"],
       stats.map(([hits,n,total],i)=>[labels[i],hits,n,n?fmt(total/n,1):"—"]),name+" · results")).join("");
-    return `<p>Frozen before 9:30 ET on this device. Outcomes show which events occurred. Totals use the latest map per stock, session and model. Checks resume when you reopen the app while recent bars are available.</p>
+    return `<p>Saved before 9:30 ET. Includes synced Render outcomes. Outcomes show which events occurred. Totals use the latest map per stock, session and model. Checks resume when you reopen the app while recent bars are available.</p>
       <div class="between">${action("check","Check now")}<small id="opCheck" role="status"></small></div>${tally}
-      ${rows.length?rows.map(savedCard).join(""):'<div class="panel">No maps saved yet. Analyze a US stock after the regular close and before its next opening bell.</div>'}`;
+      ${rows.length?rows.map(r=>savedCard(r)).join(""):'<div class="panel">No maps saved yet. Analyze a US stock after the regular close and before its next opening bell.</div>'}`;
   }
   async function refreshJournal(check=false){
     if(reviewing){
@@ -335,6 +335,7 @@ const Opening=(()=>{
         <label>Inferred IV (%)<input name="iv" type="number" min="1" max="500" step="any" required></label>
         <label>Minimum R<input name="rr" type="number" min=".5" max="10" step="any" required></label>
         <button type="submit">Recalculate</button></div><p>Analyze saves the full pre-open price range for each available model. Changing these inputs creates a separate map.</p>`):""}</form>`}
+      <button class="full stack" data-cloud="show">Watchlist opens · Cloud journal</button>
       <div id="opOut"></div>`;
     if(tab==="saved"){refreshJournal(true);return}
     const form=$("opForm");
@@ -347,7 +348,19 @@ const Opening=(()=>{
     symbol=(next?.symbol||ticker).toUpperCase().replace(/^HL:XYZ:/,"");
     settings.rr=rr||2;
     const tab=next?.tab||"maps";next=null;
-    mount(tab);
+    mount(tab,!nextCloud);
+    if(nextCloud){
+      const {p,op}=nextCloud;
+      nextCloud=null;symbol=p.symbol;
+      $("opSymbol").value=symbol;
+      data={plans:[p]};selected=0;filtered=true;
+      cents=Math.round((op||p.reference.close)*100);
+      buildView("Render snapshot · "+timeET(p.snapshot)+" · "+p.rr+"R · "+p.unwind+"% exits",true);
+    }
+  }
+  let nextCloud;
+  function fromCloud(p,op){
+    nextCloud={p,op};next={symbol:p.symbol,tab:"maps"};showPage("opening");
   }
   document.addEventListener("click",async e=>{
     const btn=e.target.closest("[data-opening],[data-bell]");
@@ -385,5 +398,11 @@ const Opening=(()=>{
     if(page==="maps"&&!filtered&&$("opStatus")&&performance.now()+clock>=bell)
       $("opStatus").textContent="Forecast window closed. Check Saved opens for observed outcomes.";
   },60000);
-  return {render};
+  async function archive(rows){
+    if(!rows.length)return;
+    await write(index=>rows.forEach(r=>{
+      if(r.actual?.done)index.put({...r,id:"server-"+r.id,cloudArchive:true},"server-"+r.id);
+    }));
+  }
+  return {render,fromCloud,card:savedCard,archive};
 })();

@@ -7,3 +7,6 @@ requests>=2.32,<3
 beautifulsoup4>=4.13,<5
 websocket-client>=1.8,<2
 tzdata>=2024.1
+psycopg[binary]>=3.2,<4
+itsdangerous>=2.2,<3
+redis>=5,<8

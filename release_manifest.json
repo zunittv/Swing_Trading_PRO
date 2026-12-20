@@ -1,5 +1,5 @@
 {
-  "mobile_version": "V66.1",
+  "mobile_version": "V67.0",
   "desktop_core_version": "M26.12 research components and V64 mobile tools",
   "architecture": "hosted-pwa",
   "shared_core_files": [
@@ -26,5 +26,5 @@
     "product_catalog.py"
   ],
   "upload_hardening": "Versioned web assets with startup checks",
-  "feature_release": "Opening scenarios, phone-local forecast review, mobile chart readouts, multi-play Desk, on-device saved research, Hyperliquid reference strip and Android PWA"
+  "feature_release": "Private watchlist opening journal, opening scenarios, phone-local forecast review, mobile chart readouts, multi-play Desk, on-device saved research, Hyperliquid reference strip and Android PWA"
 }

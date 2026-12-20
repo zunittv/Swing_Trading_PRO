@@ -1,6 +1,6 @@
 /* Swing Score Pro · hosted trading desk. Local state uses the existing V33 key. */
 const Hosted=(()=>{
-  const pages=["desk","watch","saved","tools","pair","opening"];
+  const pages=["desk","watch","saved","tools","pair","opening","cloud"];
   const current=()=>document.querySelector("section.page.active")?.id.slice(5);
   const tfList=["1m","5m","15m","30m","1h"];
   const up="#46d5ae",down="#ff808d",ink="#deeeff",muted="#91a7c2",sky="#76c5ff";
@@ -291,7 +291,7 @@ const Hosted=(()=>{
       "Research":[["opening","Opening scenarios"],["home","Strategy center"],["momentum","Momentum"],["timeframes","Timeframes"],["macd","MACD Lab"],["pressure","Volume pressure"],["candle","Candle volume"],["bounce","Bounce ladder"],["inverse","Inverse chart"],["gex","GEX & walls"],["pair","SOXL / SOXS"]],
       "Planning":[["risk","Risk & positions"],["exit","Exit calculator"],["saved","Saved plays"]],
       "Device":[["health","Data Health"],["learn","Tool guide"],["settings","Settings"],["backup","Backup & restore"]]};
-    el("page-tools").innerHTML='<h2>Tools</h2>'+Object.entries(sections).map(([title,links])=>`<h3>${title}</h3><div class="tool-grid">${links.map(([p,l])=>p==="backup"?act("backup",l):nav(p,l)).join("")}</div>`).join("")+`<div class="panel"><b>Hosted mobile · V66.1</b><p id="versionInfo">${esc(el("apiHealth").title)}</p>${act("installInfo","Install on Android")} ${act("checkUpdate","Check for update")}</div>`;
+    el("page-tools").innerHTML='<h2>Tools</h2>'+Object.entries(sections).map(([title,links])=>`<h3>${title}</h3><div class="tool-grid">${links.map(([p,l])=>p==="backup"?act("backup",l):nav(p,l)).join("")}</div>`).join("")+`<div class="panel"><b>Hosted mobile · V67.0</b><p id="versionInfo">${esc(el("apiHealth").title)}</p>${act("installInfo","Install on Android")} ${act("checkUpdate","Check for update")}</div>`;
   }
 
 
@@ -299,6 +299,7 @@ const Hosted=(()=>{
   async function renderWatch(){
     const symbols=prefs().watch,token=++watchEpoch, root=el("page-watch");
     root.innerHTML=`<div class="between"><h2>Watchlist</h2>${act("watchRefresh","Refresh")}</div><p>Tap a row to analyze. The star on Desk adds or removes a ticker.</p>
+      <button type="button" data-cloud="show" class="full between stack"><b>Watchlist opens</b><span id="cloudHint">${esc(WatchOpens.statusText())}</span></button>
       <form class="row65" id="watchForm"><input aria-label="Add ticker" class="symbol flex" name="symbol" placeholder="Ticker" required maxlength="58"><button class="primary">Add</button></form>
       ${symbols.map((s,i)=>`<button class="watch go" data-do="watchOpen" data-v="${esc(s)}"><b>${esc(s)}</b><div class="right flex" id="watch-${i}">Checking…</div></button>`).join("")}`;
     let next=0;
@@ -407,6 +408,7 @@ const Hosted=(()=>{
     if(name==="saved")renderSaved();
     if(name==="tools")renderTools();
     if(name==="pair")renderPair();
+    if(name==="cloud")WatchOpens.render();
     if(name==="opening")Opening.render(prefs().ticker,plan().rr);
   }
   function health(data){
@@ -415,7 +417,7 @@ const Hosted=(()=>{
     bulb.title=data?.ok?"Online · "+data.version:"Waiting for Render. Check your connection or retry shortly.";
     bulb.setAttribute("aria-label",bulb.title);
     if(el("versionInfo"))el("versionInfo").textContent=bulb.title;
-    if(data?.ok&&data.version!=="66.1-render-open")updateBanner();
+    if(data?.ok&&data.version!=="67.0-render-watch")updateBanner();
   }
   function updateBanner(){
     const box=el("updateBox");
@@ -428,6 +430,7 @@ const Hosted=(()=>{
   }
   async function start(){
     init();
+    WatchOpens.reconnect();
     el("hlOpen").onclick=perpSheet;
     el("sheet").addEventListener("click",e=>{if(e.target===el("sheet")&&e.clientY<el("sheet").getBoundingClientRect().top)el("sheet").close()});
     document.addEventListener("click",handleClick);
@@ -468,7 +471,7 @@ const Hosted=(()=>{
         if(c.watch.includes(c.ticker))c.watch=c.watch.filter(t=>t!==c.ticker);
         else if(c.watch.length<25)c.watch.unshift(c.ticker);
         else {toast("Your watchlist holds up to 25 tickers.");return}
-        saveState();renderDesk();break;
+        saveState();WatchOpens.changed();renderDesk();break;
       case "openContract":await analyze("HL:"+v);break;
       case "watchOpen":await analyze(v);break;
       case "watchRefresh":renderWatch();break;
@@ -519,7 +522,7 @@ const Hosted=(()=>{
       if(!valid(t)){toast("Choose one market ticker.");return}
       if(c.watch.includes(t)){toast(t+" is already on your watchlist.");return}
       if(c.watch.length>=25){toast("Your watchlist holds up to 25 tickers.");return}
-      c.watch.unshift(t);saveState();renderWatch();return;
+      c.watch.unshift(t);saveState();WatchOpens.changed();renderWatch();return;
     }
     if(id==="planForm"){
       const entries=fd.get("entries").split(",").map(x=>Number(x.trim())).sort((a,b)=>a-b);
@@ -529,7 +532,7 @@ const Hosted=(()=>{
       const next={entries};
       for(const key of ["risk","unit","rr","capture","buffer"])next[key]=Number(fd.get(key));
       const refresh=["rr","capture","buffer","entries"].some(k=>JSON.stringify(next[k])!==JSON.stringify(plan()[k]));
-      c.plan=next;saveState();close();
+      c.plan=next;saveState();WatchOpens.changed();close();
       if(refresh){snapshot=null;analyze(c.ticker)}else renderDesk();
       return;
     }

@@ -1633,6 +1633,7 @@ function renderPage(name){
 }
 
 Hosted.start();
+if(location.hash==="#watch-opens")showPage("cloud");
 if(location.hash==="#opening")showPage("opening");
 if(navigator.onLine)health();else Hosted.health(null);
 window.addEventListener("online",health);

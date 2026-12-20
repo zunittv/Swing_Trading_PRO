@@ -11,7 +11,7 @@ import pandas as pd
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import JSONResponse
 
-from . import history as h, model as m
+from . import history as h, model as m, occ
 from .macro import get_macro_calendar
 from chart_research import analyze_chart_bars
 from compact_context import (analyze_seasonal_timing, holiday_timing, infer_dealer_hedge_curve,
@@ -101,7 +101,7 @@ def context(symbol, days, ref, chain):
 def can_save(plan, now, target):
     prev = h.adjacent(target)
     stamps = [plan["snapshot"]]
-    if plan["name"] == m.VERIFIED:
+    if plan["name"] in (m.VERIFIED,occ.NAME):
         stamps.append(plan["details"]["source"])
     return (plan["reference"]["day"] == prev.isoformat() and now < h.bell(target)
             and all(h.close_time(prev) <= datetime.fromisoformat(stamp) <= now for stamp in stamps))
@@ -123,6 +123,12 @@ def build_maps(symbol, rr, side, unwind, span, dte, iv):
             ).result(timeout=12)
     except Exception:
         chain = {}
+    if not any(r[0]>=target.isoformat() for r in chain.get("opening_chain",[])):
+        try:
+            report = cached(("occ",symbol,ref["day"]),600,lambda:occ.series(symbol)).result(timeout=12)
+            chain = occ.make_chain(symbol,report,days,splits,target,ref)
+        except (ValueError, OSError, TimeoutError, HTTPException):
+            chain = {}
     a = context(symbol, days, ref, chain)
     stats = h.study(days, splits, now.date() if preview else target)
     plans, issues = [], {}
@@ -133,6 +139,9 @@ def build_maps(symbol, rr, side, unwind, span, dte, iv):
                 curve = infer_dealer_hedge_curve(a, infer_options_positioning(a, {}, None),
                                                 dte_days=dte, base_iv_pct=iv)
             plan = m.build(a, curve, name, target, ref, stats, rr, list(m.SIDES)[side], unwind, span)
+            if name == m.VERIFIED and chain.get("occ"):
+                plan["name"] = occ.NAME
+                plan["details"].update(chain["occ"])
             plan["windows"] = [m.best_windows(plan, i) for i in range(len(h.LABELS))]
             plan["distances"] = h.distances(ref["scale"])
             # Deduplicate unchanged results despite a later refresh timestamp.

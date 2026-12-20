@@ -1,16 +1,18 @@
-# Swing Score Pro Mobile V66.0
+# Swing Score Pro Mobile V66.1
 
 [Open the hosted app](https://swing-trading-pro.onrender.com/) on a phone. Render runs the data and analysis service, so the PC can stay off.
 
 ## Android
 
-Open the link in Chrome and choose **⋮ → Add to Home screen → Install**. If you already installed this address, reopen it while online and reload if prompted. Look for **V66.0** in the header or under **Tools**.
+Open the link in Chrome and choose **⋮ → Add to Home screen → Install**. If you already installed this address, reopen it while online and reload if prompted. Look for **V66.1** in the header or under **Tools**.
 
 The V33 settings key and app identity are preserved. **Tools → Backup & restore → Export settings JSON** saves a local copy of preferences, saved levels and profiles. Keep exported files private. Clearing site data can delete local work. A PC Wi-Fi installation and a Render installation have separate storage.
 
 ## Opening scenarios
 
 Tap **Opening scenarios** on the Desk or use [this shortcut](https://swing-trading-pro.onrender.com/#opening). Enter a US stock or ETF. Slide the opening price, type a price or select a range. **Model assumptions** changes the customer side, exit share, price span, inferred volatility, time remaining and minimum reward/risk. The listed-chain calculation requires usable standard contracts. Inference uses estimated levels and relative pressure. Both can reuse the same signals.
+
+When the listed feed supplies no usable expirations, the app checks the [OCC series report](https://www.theocc.com/market-data/market-data-reports/other-market-data-info/batch-processing/series-search-batch-processing). **OCC · estimated IV** uses settlement open interest and one volatility assumption based on up to 20 completed daily stock returns. This estimate cannot reproduce a quoted volatility surface. The fetch time is separate from the age of the underlying positions. The OCC calculation uses a 4% rate assumption, unadjusted symbol roots and a standard 100-share convention. Its scores get less weight than the chain with quoted IV.
 
 The six scores describe conditional support out of 100. Several outcomes can occur together. Dealer positions and unwinds are assumptions. The expanding historical test uses stock bars only. Support scores are not calibrated probabilities. The app routes no trades.
 

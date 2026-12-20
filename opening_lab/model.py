@@ -222,7 +222,9 @@ def build(analysis, inferred, name, day, ref, stats, rr, side, unwind, span):
     pins = dict(sorted(mass.items(), key=lambda t:-t[1])[:20])
     trend = inputs(analysis)
     lookup = {k: evidence(stats, k) for k in range(-2, 3)}
-    quality = (.96 if name == VERIFIED else .83) * min(1., .72 + .28*stats["totals"][1][1]/35)
+    # Reduce the heuristic weight for OCC rows with a common volatility estimate.
+    source_weight = (.89 if analysis.get("gex",{}).get("occ") else .96) if name == VERIFIED else .83
+    quality = source_weight * min(1., .72 + .28*stats["totals"][1][1]/35)
     grid = [score(p, ref, pins, marks, levels, flow, lookup[gap_group((p-c)/s)], trend, rr, quality)
             for p, flow in zip(prices, flows)]
     return dict(version=VERSION, symbol=analysis["ticker"], day=day.isoformat(), name=name,

@@ -44,7 +44,7 @@ from live_macd_overlay import analyze_live_macd_overlay, ALL_TIMEFRAMES as LIVE_
 BASE = Path(__file__).resolve().parent
 WEB = BASE / "web"
 _CREATED_FRONTEND_FILES = ensure_frontend(WEB)
-APP_VERSION = "66.0-render-open"
+APP_VERSION = "66.1-render-open"
 NY = "America/New_York"
 
 DEFAULT_SCANNER_CONFIG = {

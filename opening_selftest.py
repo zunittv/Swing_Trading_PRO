@@ -2,7 +2,7 @@
 from datetime import date, datetime, timedelta
 from unittest.mock import patch
 import json
-from opening_lab import history as h, hosted, model as m
+from opening_lab import history as h, hosted, model as m, occ
 
 
 def run():
@@ -39,6 +39,11 @@ def run():
         assert h.outcomes(bars[:3],2,100,101,99)==[None,None,True,True,None,None]
         assert h.outcomes(bars,2,100,101,99)==[True,True,True,True,False,False]
         assert hosted._extract({"providerPublishTime":1234567890,"title":"Story"})["published"]
+    header = "Series Search Results for TEST\nProductSymbol year Month Day Integer Dec C/P Call Put\n"
+    line = "TEST  \t\t2026\t12\t24\t99\t500\tC P \t12\t100\t25000000\n"
+    text = header + line + line + line.replace("TEST","2TEST") + line.replace("24","18")
+    rows = occ.contracts(text,"TEST",target,100,.3)
+    assert len(rows)==2 and rows[0][2:]==[99.5,12,.3] and rows[1][3]==100
     print("Opening models, timing, eligibility, walk-forward history and outcome checks passed.")
 
 

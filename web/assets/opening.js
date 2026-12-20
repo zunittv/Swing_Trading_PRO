@@ -6,7 +6,7 @@ const Opening=(()=>{
   const USD=v=>v==null?"—":"$"+Number(v).toFixed(2);
   const fmt=(v,n=2)=>v==null?"—":Number(v).toLocaleString("en-US",{maximumFractionDigits:n});
   const timeET=v=>new Date(v).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZone:"America/New_York"})+" ET";
-  const verified="Verified chain", inferred="Inferred model";
+  const inferred="Inferred model";
   const labels=["Whipsaw","Pin","Upper rejection","Lower reclaim","Upside hold","Downside hold"];
   const colors=["#d2aeff","#ffc875","#ff889b","#5ce0c5","#77c6ff","#ff9d76"];
   const sides=["Long calls + long puts","Short calls + long puts","Long calls + short puts","Short calls + short puts"];
@@ -92,7 +92,7 @@ const Opening=(()=>{
   function savedCard(r){
     const a=r.actual||{}, d=r.details;
     return `<article class="panel"><div class="between"><b>${esc(r.symbol)} · ${esc(r.day)}</b><span class="op-tag">${esc(r.name)}</span></div>
-    <p>${esc(timeET(r.created))} · ${r.rr}R · ${r.unwind}% exits · ±${r.span}%<br>${esc(d.side)}${d.iv?" · "+d.dte+" days · "+d.iv+"% IV":""}</p>
+    <p>${esc(timeET(r.created))} · ${r.rr}R · ${r.unwind}% exits · ±${r.span}%<br>${esc(d.side)}${d.hv_pct?" · "+d.hv_pct+"% volatility estimate":""}${d.iv?" · "+d.dte+" days · "+d.iv+"% IV":""}</p>
     ${a.op?`<b>Opened ${USD(a.op)}</b>`:""}
     ${a.hit?`<p>${a.bars*5} min covered · Pin ${USD(a.pin)} · High ${USD(a.high)} · Low ${USD(a.low)}</p>
       ${labels.map((name,i)=>`<div class="op-verdict"><span>${name}</span><b>${a.scores[i]}/100</b>
@@ -196,8 +196,8 @@ const Opening=(()=>{
 
   function pressure(p,row){
     const [price,,,,,move,release,amp]=row,op=price/100,prior=p.reference.close;
-    const net=move+release,unit=p.name===verified?"shares":"index units";
-    const flow=x=>Math.abs(x)<.00001?"Flat":(x>0?"Buy ":"Sell ")+fmt(Math.abs(x),p.name===verified?0:3);
+    const net=move+release,unit=p.name!==inferred?"shares":"index units";
+    const flow=x=>Math.abs(x)<.00001?"Flat":(x>0?"Buy ":"Sell ")+fmt(Math.abs(x),p.name!==inferred?0:3);
     const crossed=p.strikes.filter(([k,call])=>call?prior<=k&&k<op:prior>=k&&k>op).map(x=>x[0]);
     const range=USD(crossed[0])+(crossed.at(-1)!==crossed[0]?" – "+USD(crossed.at(-1)):"");
     const description=crossed.length?`If customers close ${p.unwind}% of newly in-the-money ${op>prior?"calls":"puts"} at ${range}, the modeled exit adjustment is ${flow(release).toLowerCase()} (${unit}).`:
@@ -213,7 +213,7 @@ const Opening=(()=>{
     const x=r=>8+304*(r-lo)/(hi-lo);
     const yMax=Math.max(.00001,...sample.map(r=>Math.abs(r[5]+r[6])));
     const y=r=>72-55*(r[5]+r[6])/yMax;
-    return `<p>Net dealer adjustment by open · ${p.name===verified?"shares":"relative index"}. Above zero is buying. The gold line marks your open.</p>
+    return `<p>Net dealer adjustment by open · ${p.name!==inferred?"shares":"relative index"}. Above zero is buying. The gold line marks your open.</p>
       <svg viewBox="0 0 320 166" role="img" aria-label="Modeled net dealer adjustment by open price">
       <path stroke="#516980" d="M8 72H312" stroke-dasharray="4 3"/>
       <polyline points="${sample.map(r=>x(r[0])+","+y(r)).join(" ")}" fill="none" stroke="#84d0ff" stroke-width="2"/>
@@ -223,7 +223,7 @@ const Opening=(()=>{
   }
   function buildView(message,frozen=false){
     const p=data.plans[selected],d=p.details,g=p.grid,lo=g[0][0],hi=g.at(-1)[0];
-    const about=p.name===verified?`${esc(d.side)} assumed for customers. Dealer exposure is modeled at 100% of covered open interest. ${p.count} standard option rows across ${d.expiries.length} expiries, fetched ${timeET(d.source)}.`:
+    const about=p.name!==inferred?`${esc(d.side)} assumed for customers. Dealer exposure is modeled at 100% of covered open interest. ${p.count} listed option rows across ${d.expiries.length} expiries, fetched ${timeET(d.source)}.`:
       `Estimated mix · ${d.dte} days · ${d.iv}% IV. Inferred anchors can reuse listed levels. Agreement is not independent evidence.`;
     const windows=p.windows.map((list,i)=>`<div class="op-window"><b>${labels[i]}</b>${list.map(([a,b,target,score])=>
       action("jump-"+Math.floor((a+b)/2),USD(a/100)+(b!==a?" – "+USD(b/100):"")+(target?" → "+USD(target):"")+" · "+score)).join("")}</div>`).join("");
@@ -231,6 +231,7 @@ const Opening=(()=>{
     $("opOut").innerHTML=`<div class="between op-heading"><b>${esc(p.symbol)} · ${p.day}</b><span>9:30–10:00 ET</span></div>
       ${data.plans.length>1?tabs(data.plans.map((plan,i)=>[i,plan.name]),selected,"model"):`<b class="op-tag">${esc(p.name)}</b>`}
       <p id="opStatus" role="status" class="${frozen?"":"op-status"}">${esc(message)}</p>
+      ${d.hv_pct?`<p class="op-source">OCC settlement open interest · Option IV unavailable. Using ${d.hv_pct}% annualized volatility from ${d.returns} daily stock returns across all strikes.</p>`:""}
       ${Object.values(data.issues||{}).map(x=>`<p class="warn">${esc(x)}</p>`).join("")}
       <div class="panel op-slider"><div class="between"><label for="opPrice">Assumed open<br><b id="opGap"></b></label>
         <input id="opPrice" type="number" inputmode="decimal" step=".01" min="${lo/100}" max="${hi/100}"></div>
@@ -326,7 +327,7 @@ const Opening=(()=>{
       ${tab==="saved"?"":`<form id="opForm"><div class="row65">
       <input class="symbol flex" name="symbol" id="opSymbol" aria-label="US stock or ETF" value="${esc(symbol)}" maxlength="9" autocapitalize="characters" spellcheck="false" required>
       <button class="primary" type="submit">${tab==="maps"?"Analyze":"Refresh"}</button></div>
-      ${tab==="maps"?fold("Model assumptions",`<label>Assumed customer positions · verified<select name="side">${options(sides)}</select></label>
+      ${tab==="maps"?fold("Model assumptions",`<label>Assumed customer positions · listed<select name="side">${options(sides)}</select></label>
         <div class="op-grid">
         <label>New ITM exits (%)<input name="unwind" type="number" min="0" max="100" required></label>
         <label>Map width (±%)<input name="span" type="number" min="5" max="40" required></label>

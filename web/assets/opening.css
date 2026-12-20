@@ -15,7 +15,7 @@
 .readings thead th:first-child{z-index:3}
 .open-shortcuts,.op-tabs,.op-grid,.op-levels,.op-risk,.op-score,.op-month,.op-verdict{display:grid;gap:7px;align-items:center}
 .open-shortcuts,.op-tabs,.op-levels{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);margin:9px 0 12px}
-.open-shortcuts{grid-template-columns:1.2fr 1fr}
+.open-shortcuts{grid-template-columns:repeat(3,minmax(0,1fr))}
 .lab .open-shortcuts button,.lab .op-tabs button{min-height:42px;font-size:13px;line-height:1.2;padding:6px 3px}
 .lab .open-shortcuts button{color:#a1d7ff}
 #page-opening{font-size:14px;line-height:1.45;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
@@ -60,3 +60,7 @@
 .cloud-row summary span{float:right;text-transform:capitalize;color:#c4d8ed;font-size:14px}
 #cloudNotice:empty{display:none}
 #cloudHint{max-width:55%;white-space:normal}
+
+.lab .open-shortcuts button{min-height:46px;text-wrap:balance}
+.lab .open-shortcuts button[data-cloud],#page-watch button[data-cloud]{color:#7fe6ce;background:#0b2928;border-color:#21675f}
+#page-watch button[data-cloud]{gap:8px;min-height:48px;flex-wrap:wrap}

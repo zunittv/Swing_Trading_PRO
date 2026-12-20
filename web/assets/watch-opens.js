@@ -56,7 +56,7 @@ const WatchOpens=(()=>{
   }
   function prompt(configured){
     return `<div class="panel"><b>${configured?"Unlock your private journal":"Cloud setup required"}</b>
-      ${configured?`<form id="opUnlock"><p>Use the opening journal key configured on Render. Only this device will be paired.</p>
+      ${configured?`<form id="opUnlock"><p>On Render, open <b>swing-trading-pro → Environment</b>. Reveal and copy <b>OPENING_OWNER_KEY</b>, then paste it here. Keep this key private.</p><p>After unlocking, tap <b>Enable watchlist opens</b> to sync this device’s watchlist.</p>
         <label>Journal key<input type="password" name="owner" autocomplete="current-password" minlength="32" required></label>
         <button class="primary full stack" type="submit">Unlock</button></form>`:
         `<p>The server needs journal storage and an owner key. Your current phone journal still works. No watchlist has been sent from this screen.</p>

@@ -1,5 +1,5 @@
 {
-  "mobile_version": "V67.0",
+  "mobile_version": "V67.1",
   "desktop_core_version": "M26.12 research components and V64 mobile tools",
   "architecture": "hosted-pwa",
   "shared_core_files": [

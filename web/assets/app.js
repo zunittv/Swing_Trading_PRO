@@ -211,10 +211,14 @@ const PAGE_GROUP={
   analyze:"analyze",timeframes:"analyze",gex:"analyze",candle:"analyze",pressure:"analyze",bounce:"analyze",inverse:"analyze",
   plan:"plan",risk:"plan",exit:"plan",learn:"learn",system:"system",health:"system",settings:"system"
 };
+let linksReady=false;
 function showPage(name){
   if(name!=="inverse" && inverseTimer){clearInterval(inverseTimer);inverseTimer=null;}
   document.querySelectorAll(".page").forEach(x=>x.classList.remove("active"));
-  const group=["desk","watch","saved"].includes(name)?name:"tools";
+  const group=name==="cloud"?"watch":["desk","watch","saved"].includes(name)?name:"tools";
+  if(linksReady && ((location.hash==="#watch-opens"&&name!=="cloud")||(location.hash==="#opening"&&name!=="opening"))){
+    history.replaceState(null,"",location.pathname+location.search);
+  }
   document.querySelectorAll(".nav button").forEach(x=>x.classList.toggle("active",x.dataset.page===group));
   const page=get(`page-${name}`);
   if(!page)return;
@@ -1633,8 +1637,16 @@ function renderPage(name){
 }
 
 Hosted.start();
-if(location.hash==="#watch-opens")showPage("cloud");
-if(location.hash==="#opening")showPage("opening");
+linksReady=true;
+function openLinkedPage(){
+  const page=location.hash==="#watch-opens"?"cloud":location.hash==="#opening"?"opening":null;
+  if(!page)return;
+  closeDrawer();
+  if(get("sheet")?.open)get("sheet").close();
+  showPage(page);
+}
+openLinkedPage();
+window.addEventListener("hashchange",openLinkedPage);
 if(navigator.onLine)health();else Hosted.health(null);
 window.addEventListener("online",health);
 setInterval(()=>{if(!document.hidden && navigator.onLine)health()},60000);

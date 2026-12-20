@@ -1,16 +1,16 @@
-# Swing Score Pro Mobile V67.0
+# Swing Score Pro Mobile V67.1
 
 [Open the hosted app](https://swing-trading-pro.onrender.com/) on a phone. Render runs the data and analysis service, so the PC can stay off.
 
 ## Android
 
-Open the link in Chrome and choose **⋮ → Add to Home screen → Install**. If you already installed this address, reopen it while online and reload if prompted. Look for **V67.0** in the header or under **Tools**.
+Open the link in Chrome and choose **⋮ → Add to Home screen → Install**. If you already installed this address, reopen it while online and reload if prompted. Look for **V67.1** in the header or under **Tools**.
 
 The V33 settings key and app identity are preserved. **Tools → Backup & restore → Export settings JSON** saves a local copy of preferences, saved levels and profiles. Keep exported files private. Clearing site data can delete local work. A PC Wi-Fi installation and a Render installation have separate storage.
 
 ## Watchlist opens
 
-[Open your cloud journal](https://swing-trading-pro.onrender.com/#watch-opens) from the device with the watchlist you want to track. In the Render service's Environment page, reveal and copy the value of OPENING_OWNER_KEY into the app once. Keep it private. Tap **Enable watchlist opens**. The app copies the current watchlist and Desk reward/risk. Watchlist edits and changes to that ratio sync from the paired device. Check for **Automatic watchlist sync is on** before leaving. The latest successfully synced list is used while the app is closed. The PC edition has separate settings.
+Tap **Watchlist opens** directly beneath the Desk ticker, at the top of Watchlist or Tools, or under Workspace in the menu. [Open your cloud journal](https://swing-trading-pro.onrender.com/#watch-opens) from the device with the watchlist you want to track. In the Render service's Environment page, reveal and copy the value of OPENING_OWNER_KEY into the app once. Keep it private. Tap **Enable watchlist opens**. The app copies the current watchlist and Desk reward/risk. Watchlist edits and changes to that ratio sync from the paired device. Check for **Automatic watchlist sync is on** before leaving. The latest successfully synced list is used while the app is closed. The PC edition has separate settings.
 
 On US trading days the worker tries to freeze one set of maps per supported symbol from 8:30 to 9:30 Eastern. It checks the daily open at the bell and confirmed bars after 9:45 and 10:00. Data can be delayed or unavailable. Incomplete candles and openings outside the grid are not counted as losses. Missed forecasts are never created retroactively. Unsupported markets such as gold and perpetuals are flagged. The schedule uses the displayed automatic assumptions. Adjusting a slider on a manual map does not change them.
 

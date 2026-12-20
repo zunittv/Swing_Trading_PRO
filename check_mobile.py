@@ -166,7 +166,7 @@ def main():
     assert "Key terms / what the numbers mean" in js
     assert "Major Buyer Risk" in js and "Minor Seller Risk" in js
     assert "Down Flip" in js and "Pattern Score" in js
-    assert "swing-score-mobile-v67.0" in (BASE/"web"/"service-worker.js").read_text(encoding="utf-8")
+    assert "swing-score-mobile-v67.1" in (BASE/"web"/"service-worker.js").read_text(encoding="utf-8")
     print("V43 Pattern glossary / reading guide hooks: OK")
 
     assert "ZONE_SCHEMA_VERSION = 2" in volume

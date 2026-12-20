@@ -111,7 +111,7 @@ const Hosted=(()=>{
       <datalist id="symbols">${prefs().watch.map(s=>`<option value="${esc(s)}">`).join("")}</datalist>
       <button type="button" data-do="star" aria-label="${watch?"Remove from":"Add to"} watchlist" class="${watch?"warn":""}" style="font-size:18px">${watch?"★":"☆"}</button>
       <button class="primary" type="submit" ${loading?"disabled":""}>${loading?"Loading…":"Analyze"}</button>${act("plan","Plan")}</form>
-      <div class="open-shortcuts"><button data-bell="desk">Opening scenarios <span>↗</span></button><button data-bell="timing">News &amp; timing</button></div>
+      <div class="open-shortcuts"><button data-bell="desk">Opening scenarios</button><button type="button" data-cloud="show">Watchlist opens</button><button data-bell="timing">News &amp; timing</button></div>
       <div id="tickerHint" hidden class="msg">Tap Analyze to load this ticker.</div>
       <div id="deskBody">${problem?`<div class="msg">${esc(problem)} ${d?"Previous snapshot shown below.":""} ${isContract(t)?"":nav("health","Data Health")}</div>`:""}
       ${t==="XAUUSD"&&(problem||loading)?act("openContract","Chart gold perpetual · xyz:GOLD","xyz:GOLD","full stack"):""}
@@ -288,10 +288,10 @@ const Hosted=(()=>{
   }
   function renderTools(){
     const sections={
-      "Research":[["opening","Opening scenarios"],["home","Strategy center"],["momentum","Momentum"],["timeframes","Timeframes"],["macd","MACD Lab"],["pressure","Volume pressure"],["candle","Candle volume"],["bounce","Bounce ladder"],["inverse","Inverse chart"],["gex","GEX & walls"],["pair","SOXL / SOXS"]],
+      "Research":[["cloud","Watchlist opens"],["opening","Opening scenarios"],["home","Strategy center"],["momentum","Momentum"],["timeframes","Timeframes"],["macd","MACD Lab"],["pressure","Volume pressure"],["candle","Candle volume"],["bounce","Bounce ladder"],["inverse","Inverse chart"],["gex","GEX & walls"],["pair","SOXL / SOXS"]],
       "Planning":[["risk","Risk & positions"],["exit","Exit calculator"],["saved","Saved plays"]],
       "Device":[["health","Data Health"],["learn","Tool guide"],["settings","Settings"],["backup","Backup & restore"]]};
-    el("page-tools").innerHTML='<h2>Tools</h2>'+Object.entries(sections).map(([title,links])=>`<h3>${title}</h3><div class="tool-grid">${links.map(([p,l])=>p==="backup"?act("backup",l):nav(p,l)).join("")}</div>`).join("")+`<div class="panel"><b>Hosted mobile · V67.0</b><p id="versionInfo">${esc(el("apiHealth").title)}</p>${act("installInfo","Install on Android")} ${act("checkUpdate","Check for update")}</div>`;
+    el("page-tools").innerHTML='<h2>Tools</h2>'+Object.entries(sections).map(([title,links])=>`<h3>${title}</h3><div class="tool-grid">${links.map(([p,l])=>p==="backup"?act("backup",l):nav(p,l)).join("")}</div>`).join("")+`<div class="panel"><b>Hosted mobile · V67.1</b><p id="versionInfo">${esc(el("apiHealth").title)}</p>${act("installInfo","Install on Android")} ${act("checkUpdate","Check for update")}</div>`;
   }
 
 
@@ -417,7 +417,7 @@ const Hosted=(()=>{
     bulb.title=data?.ok?"Online · "+data.version:"Waiting for Render. Check your connection or retry shortly.";
     bulb.setAttribute("aria-label",bulb.title);
     if(el("versionInfo"))el("versionInfo").textContent=bulb.title;
-    if(data?.ok&&data.version!=="67.0-render-watch")updateBanner();
+    if(data?.ok&&data.version!=="67.1-render-watch")updateBanner();
   }
   function updateBanner(){
     const box=el("updateBox");

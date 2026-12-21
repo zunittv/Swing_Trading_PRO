@@ -16,3 +16,28 @@ output,.box b{display:block;font-size:28px;font-weight:700}input{width:100%;acce
 :focus-visible{outline:3px solid #ffd48a;outline-offset:3px}
 @media(max-width:850px){.intro,#lab{grid-template-columns:100%;gap:22px;padding:30px 0}h1{font-size:clamp(38px,10vw,62px);margin:10px 0}h1 br{display:none}h1 em:before{content:" "}p{font-size:16px;margin:10px 0 16px}#demo,.box{padding:15px}header{padding:14px 0;font-size:13px}strong{font-size:16px;gap:7px}img{width:34px;height:34px}small{font-size:11px}#launch{padding:32px 5px}}
 @media(max-width:480px){button,thead th{font-size:12px}table{font-size:14px}#demo,.box{padding:12px}#demo small{letter-spacing:.6px}.fine{font-size:13px}h1 br{display:block}h1 em:before{content:""}header a{font-size:12px}#modes{gap:4px}}
+
+#share:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:16px;border-top:1px solid #3a4657;padding-top:16px}
+#share-action{padding:7px 13px;border-color:#6af0cb;color:#86ffdb;font-size:14px}
+#share-action:hover{background:#16433f}
+#share-summary,#share-status{color:#c1d1dd;font-size:14px;overflow-wrap:anywhere}
+#share-status:empty{display:none}
+#share-status:not(:empty){color:#86ffdb;flex-basis:100%}
+#share-url{min-width:0;font-size:16px;padding:0 10px;border-radius:8px;background:#071926;color:white;border:1px solid #aec1d0}
+@media(max-width:480px){#share-action{width:100%}#share-summary,#share-status{width:100%;text-align:center}}
+
+#quiz{border-top:1px solid #384e5f;margin-top:12px;padding-top:4px}
+#quiz summary{cursor:pointer;color:#86ffdb;font-size:15px;font-weight:650;padding:11px 0;min-height:44px}
+#quiz p{font-size:14px;max-width:none;margin:0 0 10px}
+#quiz #result:empty{display:none}
+#quiz #result{color:white;margin:12px 0 0}
+#answers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#answers button{font-size:16px;padding:9px 3px}
+#answers span{display:block;color:#b4cede;font-size:13px;margin-bottom:3px}
+#answers button:hover{background:#19354b}
+#demo,#lab,#quiz{scroll-margin-top:12px}
+@media(max-width:540px){
+  #answers{grid-template-columns:100%}
+  #answers button{display:flex;align-items:center;justify-content:space-between;padding:9px 12px}
+  #answers span{margin:0;font-size:14px}
+}

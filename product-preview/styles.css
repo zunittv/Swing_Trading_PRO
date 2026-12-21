@@ -27,6 +27,7 @@ input[type=range] {accent-color:var(--mint);padding:0;margin:1px 0;width:100%;di
 h1,h2,p {margin:0}
 h1 {font-size:clamp(2rem,4.2vw,3.6rem);letter-spacing:-.054em;line-height:1.1;font-weight:710}
 h1 span,.good {color:var(--mint)}
+h1 span {white-space:nowrap}
 h2 {font-size:1.25rem;letter-spacing:-.027em;font-weight:650;line-height:1.28}
 p {color:var(--soft)}
 .icon {height:19px;width:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
@@ -36,7 +37,7 @@ header {border-bottom:1px solid var(--edge);background:#0b121bf0}
 .top,.brand,nav,.line,.eyebrow,.seg,.hero,.hero-buttons,.quote,.key,footer {display:flex;align-items:center}
 .top {height:74px;justify-content:space-between;gap:26px}
 .brand {text-decoration:none;color:var(--text);font-weight:700;font-size:21px;letter-spacing:-.8px;white-space:nowrap;gap:10px}
-.brand svg {width:35px;height:35px}
+.brand img {width:40px;height:40px;border-radius:10px}
 .brand em {font-style:normal;border:1px solid #295650;background:#12302e;color:var(--mint);font-size:10px;line-height:18px;padding:0 5px;letter-spacing:.085em;border-radius:5px;margin-left:-4px}
 nav {margin-left:auto;gap:clamp(16px,2.5vw,38px);margin-right:18px}
 nav a,footer a {text-decoration:none;font-size:14px;color:#beccda}
@@ -220,7 +221,7 @@ dialog button:not(.plain) {white-space:normal}
 @media (max-width:600px){
  .wrap {width:calc(100% - 24px)}
  .top {gap:8px;height:60px}
- .brand {font-size:18px;gap:7px}.brand em {font-size:9px}.brand svg {width:29px;height:29px}
+ .brand {font-size:18px;gap:7px}.brand em {font-size:9px}.brand img {width:34px;height:34px;border-radius:8px}
  #account {font-size:13px;padding:7px 9px;min-height:36px;gap:5px}
  .hero {display:grid;grid-template-columns:1fr auto;gap:0 10px;padding:21px 1px 17px}
  .hero>div:first-child {display:contents}
@@ -229,7 +230,7 @@ dialog button:not(.plain) {white-space:normal}
  .hero-buttons {grid-column:2;grid-row:2;gap:4px}
  .hero-buttons button {font-size:12px;padding:7px;min-height:35px;gap:4px}
  .hero-buttons .icon {width:15px;height:15px}
- h1 {font-size:clamp(19px,5.7vw,31px)}
+ h1 {font-size:clamp(20px,5.35vw,29px);text-wrap:balance}
  h2 {font-size:18px}
  .eyebrow {margin-bottom:8px;gap:8px;font-size:10px}
  #source {font-size:11px;padding-left:8px}
@@ -296,6 +297,8 @@ dialog button:not(.plain) {white-space:normal}
  #run{font-size:13px;padding:9px 10px}
 }
 @media(max-width:430px){.chart-head{flex-wrap:wrap}.chart-top>div:first-child{min-width:0}.chart-head #asof{font-size:10px}.chart-head .divider:nth-of-type(3){display:none}.chart-head .divider{margin:0}.hero-buttons .icon{display:none}}
+
+@media(max-width:465px){.hero h1{font-size:clamp(23px,6.45vw,28px)}.hero h1 span{display:block}}
 
 .rp {margin-top:16px;container-type:inline-size;font-variant-numeric:tabular-nums;--rp-pad:21px}
 .rp>summary,.rp-title,.rp-head,.rp-tools,.rp-key,.rp-filters,.rp-scale {display:flex;align-items:center}

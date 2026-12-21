@@ -97,7 +97,15 @@ fetch("/samples/1.5.json").then(r=>r.json()).then(data=>{
       el("answers").append(button);
     });
     quiz.hidden=false;
-    quiz.open=channel==="facebook"||channel==="instagram"||location.hash==="#quiz";
+    quiz.open=channel==="facebook"||channel==="instagram";
+    // The fragment target was hidden while the sample loaded.
+    function openQuiz(){
+      if(location.hash!=="#quiz")return;
+      quiz.open=true;
+      quiz.scrollIntoView({block:"center"});
+    }
+    window.addEventListener("hashchange",openQuiz);
+    openQuiz();
   }
   function change(){
     refresh();

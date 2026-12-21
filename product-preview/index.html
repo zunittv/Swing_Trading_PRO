@@ -1,153 +1,29 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#090f15">
-  <meta name="description" content="Explore six swing setups side by side. Test opening prices and compare trade levels in an interactive stock research desk.">
-  <title>Swing Score Pro · One chart, multiple plays.</title>
-  <meta property="og:title" content="Swing Score Pro · One chart, multiple plays.">
-  <meta property="og:description" content="Compare entries, stops and targets for six plays on simulated data. Try the interactive demo without signing up.">
-  <link rel="icon" type="image/webp" href="data:image/webp;base64,UklGRqAMAABXRUJQVlA4IJQMAABQPACdASrAAMAAPikSiEKhoSETKN0YGAKEoDttz3R7/AfiT40Jd+r/jN+T3Iodr/2G+6KOB5uPin4h/Zf1G/4f89+dHOAfon/bP61/a/8j/av///9PCj5gP5l/XP+P/Y/fq9C/oAf1L+1+mB7BHoAfrR6TX7LfBf+wX/r/zfwH/zn+wf8P8/+4A9ADrTvxv8Pv6p+S3826R/2Q+XteT++f1X9ueT3gBfhP8V/uH5O/ldyFAAPyz+p/671nJol6xxLVAD9Ef7r0zf8j+6/k77cfnX/kf4f4Bf5T/Qv83/cf3l/z/zD+uj9rvY9/YArajZadjh1WFxl8yQd2OOiXVkWdoXVBDayoyC7UOnSYqCAF2Rbq+ha59YqusoVdTqLsHG+dke/1G5cXaYz+XZaYY0RgHYheOaiJs7mLGjvYjhzMmyq1O3iB1aXqywwyI5o1+bHnp/6xJ1CAUuUaoMmMPsHBbur7u861aTIJUMntfFqAmINetgXe8w5BtYX23tyHAmaZF/S8SWcbBYuB8VjyHcXM7vxhVSr18iYEFOvLq4EqcEHSW4cOeF38bCI4/9++asMxh8UEQFA4QvAgoh/khW/Gsdg3DBoc/a4IFFT+C/UtCUTb4UQKgLXhMAtFPk+nZaUQlR4lIOa4gXEQAAD+/uUEPeeKhcLepqfW+pAjMnKXwDt7Yqc0BiUB6PheC5fhwga+GJlZ3S4wxDvkO7CablIDcgFtfoyIdqG96ROi70gsVpM/8PxLRskj1FovkYsl0sbJyQOAGJ5juhWWfc34yxnPgPjBU36HcSiKoW+k+j6rhNT8dmJ419KW+KmzD8fPF51i8Nb4EY8f7tOxz+iDawDFwBpUdjUIVi8LXEIU2wWI/7esfwvV/eHdzrAG33M9e8brPvmTIMHcFHlhrIOJTMpgVayjXftWz1b7xdbP8IwK6EZev0+yyNDN8Oxi4IcBUSo681qLiIbpoe5VRh1khAXEolDcIJtcZvHNtsNVwF/rGnJmwc+kuATMWYKIlPYlcyNNVHQftzByglizvJB5mEQsE1yGlqLtb44WtVwJs0oVjN+21uD/WwG5G0nSpoGtbBQeiHGxYRxjTnDniO51SdzN9aSeMp+jdRlcns6+wdqPvigpyh9EKGnOs0ip/2zFXRwRzjSmS5DmfakrvI0qgPhXDEIGwa6AKHAalNZuFDnvESA/Utc7Ty2OpMlXq0gwSmmoi0czhKjOG8My3R+Uxi8FK+kVwCGq1vj/vkiaqrsXqDQyoeq2R8jEI7WPlHXTF56b0L7De0ryzxlOw31+KQr4J7KWidWowiVD2AZDjX1tOHE0yEK0T7l5vx3p0O9FBlsAvH9qkH6+iPEX4kioTxs7uSLlY9PLIk9frn/TxHjFAwnKx169EwYESZ6rGlDJ5Yy0tGxl0dtSc5qPZjTWr5IJ11PjDF5kwQdx1N5JdwVik0Mmtn7reI1ctyqO/hr+OUuqeD0qaphW6Yb/TuXOGpkamlkc7sGoAybI/9URl5R5XezkEd9f247rNy0jPJL55sS7ak+9/DKhVcIaoEzvJNNJz9UGG2yirL1H2VaQzFzqif41ZJUvAr0HaNf+o2PxCgSYAXxnfktSP3NkoLNeAmHFh/nMvBWYpka50osCEre4CZ4xiRt/ftmpjENVaUNtYnlIkDlw+PwDJ2k4PBpFH7aFOTbdILrUyYZXh52opg75XgFZkFvA5JGfb26N4Vrcp/FU1m3+SXxsGGY8ojphQNX8YT7KQsYdfSEplRez7pIONMCpzqPeEEkQOl6z30vuyprOMXmyK3aTPnuZsqrrpbCyK+BrKzBIk0G6/U9pjRs4BSFGTzC4rqWRLjRc/eaUH4djJyfgZwdB4mhCgWA8OIzHG/vm1/nXmsc0goJrjs1oJ88J618hCSREULgkBdg405WJ4Kc2DexUc5InjuU6Lqxs0LqrZ9V6ipV9uKKc9EoMesmraU8mC7drMYD+48Vrl0A7AsuGEghOLlaqY5/rt5+Fup75hREqNAC8bsF+RpPsdVQCDJ2PLr9ObXs9bsTDQKBQ/7kasCyPz0ukNKZUpEodb3L8RpKWWKDIeOKbdku+Hs44Ek79mehNn/AwVs8Hr82xuaX1h9J5924sJF5pyTIuC23OeQ7hxrowQxpGXLOax3soMroxkft4J8PbX6q+DFue3g057vynKGHzAF0fBae8iAiBdco4MoxKsouzJkV5WiU90oXNYASYrfTWaDaYvxRaQbUoOn6pUGSSiJEmyNIuflwXyo9HnSTKjoHCbGtm+WpbUloc8N0WAESa72GH6i8VqWq7dyG8+XDgceg0iJ6RQlyowrbni7WXVOUv67BzjSPVyupFi1bebORhln2iVe5L799t4rpS++OrpKdTjjb11MM5mX2G9PJVLn65a7VdKNcbpRcqlbHphDSxMXn94HDbnrZWhSYj2dXS9T4I2zAlsjLEJ6uQE4X/7qGpzzWLmeS0zWGgDBf9Twf7Ir8V7Oh95FQ9caY9dpCd6F+zD/8qsz593B8bqEedRl0HZ9Te2Dqe5cVce26agK5fATFLsnyVyPqbXTzgyPnR2tc7r5JnrjRnOvPyaakVlF11dE70cp1qkR574f5itLRirIYskyqwtnncke0uWaPj6ln8MxIgPqqT2caGhhXJhQEok1tbpQQw/KJxPKyv4zp0ZApONp0xK5+s6is6t1afA5SSh7h1rIJS0nF7u2CeCaXSlFLI65NU91D4DoHRJLH1HTZVEgBYcbknsEp4YHkR1iJpt6/0Fc6mj8urX1Ifrc5o/TrVJfbhaQGuKyffbyKhEnL9BgVBnDm6OR0kpoYxPOX7GHiNfPK9hBSiGnpe1k/IRPXj3avEz+/f0thNQHZLm4F2IIDrdWYdrKmt4kWizXhDjm1DFpF7AxuIcIjeg5yYXmsuwvTO+9EnV/hhGVM3H/1X6tk43F3R0/f6y0F4TiA6Tgq7TL7mKDA1uf/23yuNCkgXS3cjo4NH2I3Hsj2QoxjhEaoP/9ogokLNd1n5w6U6jEJgf/usQlZ7+wDovdDZaRIrzMIHr8ZtpHdSfNPI8cNUZT5zDKUiNWRGwalvvLNuoNh4pCwguOYTr/BE6tGegGuuLHbBPIVwHg7kGGYWUBK/lDk42U+U4K5mau5lNDoIPpd6i0mkWDiTSGJv8ystGPefwf4DATn3mEQ4ol3aFMZHuichoVN/iV6Of+CUSN8SAnI09nF3jb7yRJKSr/9abcElSoma1qQ3CP0RVGbop5aTVmMQFEXlLKWnw7iJUIl3td7wFipK/QL4AtW6tI9g3k/gGBgvUb/Nr9sFw1+GDINa7SHxrnU6ZWuqn308H8618PFGxHV8a3lr5VRsBCdBNBrDZ4XHvlxTBbHF2l0VtJD04sOR1JUMTUI7HOseySgLgNyrKlxz213nz6VhAKK0fA96bMtYvJB9vfASJJ6OrrHBtgHjIWjVAvKQ/HGlAEbcFM+mD3gEyZlj7VmapVzezlgDiOtbjVWQGxKf/1pEQ8KgSyfA7SXsLWpJKp087JnuxadRpDdca4win/aGKqDKzt9sA8Mk0TYaWNIpMYDgmJ6d4lcwmPAiOhJ8yufns9vDrOb2FORYzUr3MFVL2zuYxBmnuUzDX0uuoC/9U64UtKVMf0uqrSbAoYT4MFpBYcZnRT0tssZ9lTPJpjaDwSdEIkfqrgP3pWOO/9yRwKIXvUTKVGLT41GOaJ+224XnwpzVQ88fo/eh9NohxU8gYWTwgNSiN/O1dK5PlCFv1eeoCR35ujvlVuqbj4TX6RqX64Y7uX3rE89vK3bkAq1mvhEf/xH/+DGYYd0AbM1oXe/sIruyfI+CNn3zas2Dru8S1UIYOn3BfBs2b1v8qLGuZK/8SqFjvXJ38zbBBJgD3BHsyQ9FXmXos61Z8Vj4fF14PdMfBtl8NCac1RnFCmcf91OyEkEzm8NtUXHQ1a4WtA/JBVAERzjglBDNl+c3u7Jm3/AKArHExDJRM2X4OVChdboNUPQN2jLMSqutOf1nucAfMC9P9099/NHZtD3GXHPfwQG21OwiO/rIE8LAVWWahgrtSohiBv+ueVlAXmuX+pvx9KWciMkCQKjkZ81bgXzmvzNM/9iyc00Bf/hU1UlJug9bIIy///EtuaiBWP7tu4PFFNXT0u6s8l69J6YYwX7w80giu6a/xH/VBJSeTENbV3fH8U7T54rw6Ul1yVQA+2oPXRIIGDcG7iW0Ua1bZp36LNBJ9KLrihxrzyNvzVKxdkZcxakgmPMLjfV5pS9hbxWEQEcGZ7StgAAA">
-  <link rel="stylesheet" href="/styles.css">
-  <script src="/terminal.js" defer></script>
-</head>
-<body data-preview>
-<svg aria-hidden="true" width="0" height="0" class="sprites" xmlns="http://www.w3.org/2000/svg">
- <symbol id="arr" viewBox="0 0 24 24"><path d="M4 12h15M13 5l7 7-7 7"/></symbol>
- <symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-9 16-9 16 0"/></symbol>
- <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
- <symbol id="chart" viewBox="0 0 24 24"><path d="M5 3v5m0 5v7m7-16v7m0 6v4M19 2v5m0 7v4M3 8h4v5H3zM10 11h4v6h-4zM17 7h4v7h-4z"/></symbol>
- <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
- <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7v.5"/></symbol>
- <symbol id="scale" viewBox="0 0 24 24"><path d="M4 7h5m4 0h7M4 17h9m4 0h3"/><circle cx="11" cy="7" r="2.25"/><circle cx="15" cy="17" r="2.25"/></symbol>
-</svg>
-<header><div class="wrap top">
-  <a class="brand" href="/"><img src="data:image/webp;base64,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" width="40" height="40" alt="">Swing Score <em>PRO</em></a>
-  <nav aria-label="Jump to"><a href="#desk">Research desk</a><a href="#opening">Opening lab</a><a href="#membership">Membership</a></nav>
-  <button id="account" data-act="account"><svg class="icon"><use href="#person"/></svg><span>Preview</span></button>
-</div></header>
-<main class="wrap">
-  <div id="flash" role="status" hidden></div>
-  <section id="desk" class="hero">
-    <div>
-      <div class="eyebrow"><span id="mode">INTERACTIVE PREVIEW</span><span id="source">Synthetic data</span></div>
-      <h1>One chart, <span>multiple plays.</span></h1>
-      <p>Compare entries, stops and targets. Then test how a different open changes the setup.</p>
-    </div>
-    <div class="hero-buttons"><button class="accent" id="lookup" data-act="lookup" aria-controls="finder" aria-expanded="false"><svg class="icon"><use href="#chart"/></svg>Find ticker</button></div>
-  </section>
-  <section class="panel" id="finder" hidden aria-label="Find a ticker">
-    <form id="ticker-form">
-      <label for="ticker">US stock or ETF</label>
-      <input id="ticker" name="symbol" placeholder="Ticker" maxlength="9" required autocapitalize="characters" autocomplete="off" spellcheck="false">
-      <button id="run" class="accent" type="submit">Open chart</button>
-    </form>
-    <div class="shortlist" aria-label="Quick symbols"><button data-ticker="NVDA">NVDA</button><button data-ticker="SOXL">SOXL</button><button data-ticker="ORCL">ORCL</button><button data-ticker="SPY">SPY</button></div>
-    <p class="hint" id="finder-info">Opens a separate TradingView chart. The six sample plays below stay on DEMO.</p>
-    <p id="finder-error" role="alert" hidden></p>
-  </section>
-  <noscript>Please enable JavaScript to use the interactive preview.</noscript>
-  <section id="loading" class="panel" role="status">Loading the sample session…</section>
-  <div id="work" hidden>
-    <div id="tool-switch" aria-label="Research tools" role="group">
-      <button data-tool="desk" aria-pressed="true">Desk</button>
-      <button data-tool="planner" aria-pressed="false">Planner</button>
-      <button data-tool="pressure" aria-pressed="false">Pressure</button>
-      <button data-tool="paper" aria-pressed="false">Paper lab</button>
-      <button data-tool="opening" aria-pressed="false">Opens</button>
-      <button data-tool="library" aria-pressed="false">Watchlist</button>
-      <button data-tool="scan" aria-pressed="false">Scan</button>
-    </div>
-    <div id="focus-line" hidden><div><b id="focus-symbol"></b><span id="focus-price"></span> <span id="focus-asof"></span></div><button type="button" class="text" id="back-to-desk">Back to chart</button></div>
-    <section id="main-desk" class="desk-grid" aria-label="Price and plays">
-      <div class="panel chart-panel">
-        <div class="line chart-top">
-          <div>
-            <div class="line chart-head"><strong id="symbol"></strong><span class="divider"></span><span>5 min</span><span class="divider"></span><span id="asof"></span></div>
-            <div class="quote"><strong id="price"></strong> <span id="change"></span></div>
-          </div>
-          <div id="period" role="group" aria-label="Chart range" class="seg"><button data-period="1" aria-pressed="true">1D</button><button data-period="2" aria-pressed="false">2D</button></div>
-        </div>
-        <div id="feed-status" hidden>
-          <span id="feed-label"></span> · <span id="stamp"></span>
-          <div class="line spread"><span id="attribution"></span><button type="button" class="text" data-act="sample" id="sample" hidden>Load demo</button></div>
-        </div>
-        <div id="readout"></div>
-        <div id="plot" tabindex="0" role="slider" aria-label="Explore candles with the arrow keys" aria-valuemin="1"></div>
-        <div class="key"><span class="entry">Entry</span><span class="target">Target</span><span class="stop">Stop</span><span class="vol">Volume</span><span class="tz">Eastern time</span></div>
-        <details id="table"><summary>Chart values</summary><div class="scroll" tabindex="0" role="region" aria-label="Candle values"><table><thead><tr><th>Time (ET)</th><th>Open</th><th>High</th><th>Low</th><th>Close</th><th>Volume</th></tr></thead><tbody id="bars"></tbody></table></div></details>
-      </div>
-      <aside class="panel plays">
-        <div class="line spread"><h2>Compare plays</h2><button class="text" data-act="all" id="all">Show all</button></div>
-        <p class="hint">Select a row to show its levels on the chart.</p>
-        <div class="play labels"><span>Play</span><span>Entry</span><span>Stop</span><span>Target</span><span>R/R</span></div>
-        <div id="choices"></div>
-        <form id="risk" class="line spread">
-          <label for="rr">Minimum reward / risk</label>
-          <div class="line"><input id="rr" type="number" step="0.1" min="0.5" max="10" value="1.5" inputmode="decimal" required><button type="submit">Apply</button></div>
-        </form>
-        <p id="eligible" class="hint"></p>
-        <details><summary>How to read a play</summary><p>A play is one possible path around the latest price. L marks a long setup and S marks a short one. Each column on the right of the chart uses the same price scale as the candles.</p><p>Reward/risk compares the target distance with the stop distance from entry. A 2R target is twice as far as the stop. Costs, slippage and position size are excluded.</p><div id="play-info"></div></details>
-      </aside>
-    </section>
-    <div id="planner" hidden></div>
-    <div id="member-library" hidden></div>
-    <div id="pressure-lab" hidden></div>
-    <div id="paper-lab" hidden></div>
-    <div id="scanner" hidden></div>
-    <section id="context" class="panel">
-      <div id="scores"></div>
-      <div><div class="line spread"><h2>Timeframes</h2><span class="caption">Long score / 100</span></div><div id="frames"></div></div>
-    </section>
-    <section id="opening" class="panel">
-      <div class="scenario">
-        <div class="line spread"><h2><svg class="icon"><use href="#clock"/></svg>Opening lab</h2><button class="text" data-act="reset-open">Reset</button></div>
-        <p class="hint">Drag to test a hypothetical opening price. <span id="model-ref"></span></p>
-        <div class="line spread">
-          <label for="open-price">Assumed open</label>
-          <input type="number" id="open-price" inputmode="decimal" step="any">
-        </div>
-        <input type="range" id="op-slider" aria-label="Test an opening price" step="1" min="0">
-        <div class="line spread caption"><span id="low"></span><strong id="gap"></strong><span id="high"></span></div>
-        <div id="levels"></div>
-      </div>
-      <div>
-        <div class="line spread"><h2>Scenario scores</h2><span class="caption">Support / 100</span></div>
-        <div id="outcomes"></div>
-        <p class="hint" id="support"></p>
-      </div>
-    </section>
-    <details id="methods" class="panel"><summary>Method &amp; limitations</summary><div id="notes"></div></details>
-    <div id="opening-review" hidden></div>
-  </div>
-  <section id="membership" class="panel">
-    <div><span class="cap">SWING SCORE PRO</span><h2>Research by ticker</h2>
-      <p id="offer">Explore six plays on a fictional stock. The preview opens real tickers in TradingView. Try the Planner, pressure analysis and paper replays on simulated data. Both planned memberships add in-app analysis of supported US stocks and ETFs.</p>
-      <button data-act="lookup" class="text" type="button">Find a ticker</button>
-    </div>
-    <div class="pricing">
-      <fieldset id="plan-options" class="plan-options">
-        <legend>Choose a billing period</legend>
-        <label><input type="radio" name="display-plan" value="monthly" checked>
-          <span>Monthly</span><span><strong class="amount">$4.29</strong> <span class="currency">CAD</span></span>
-        </label>
-        <label><input type="radio" name="display-plan" value="yearly">
-          <span>Yearly</span><span><strong class="amount">$42.99</strong> <span class="currency">CAD</span></span>
-        </label>
-        <small>Same features. <strong>Save $8.49</strong> with yearly billing compared with 12 monthly payments.</small>
-      </fieldset>
-      <div id="member-summary" hidden></div>
-      <button class="accent" id="join" data-act="account">View membership</button>
-      <small id="billing-state">Preview only · Billing is off</small>
-    </div>
-  </section>
-  <p class="disclaimer">Research and education only. DEMO uses fictional prices. Provider data may be delayed or incomplete. No order execution. Scores do not predict returns.</p>
-</main>
-<footer class="wrap"><span>Swing Score Pro</span><a href="/terms">Terms</a><a href="/privacy">Privacy</a><button data-act="account" class="text">Account</button></footer>
-<dialog id="modal" aria-labelledby="modal-title">
-  <div class="line spread"><h2 id="modal-title"></h2><button class="plain" aria-label="Close dialog" data-act="close"><svg class="icon"><use href="#close"/></svg></button></div>
-  <div id="modal-body"></div><p id="modal-error" role="alert" hidden></p>
-</dialog>
-</body>
-</html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Swing Score Pro · One chart, multiple plays.</title>
+<meta name="description" content="Compare long and short setups on a fictional stock and try a different opening price. Free interactive demo. No account or card.">
+<meta property="og:title" content="One chart, multiple plays. | Swing Score Pro">
+<meta property="og:description" content="What changes when the same stock opens a dollar higher? Try the free fictional demo.">
+<meta name="referrer" content="no-referrer"><link rel="icon" href="data:image/webp;base64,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"><link rel="stylesheet" href="/styles.css?v=demo1"><script src="/terminal.js?v=demo1" defer></script></head>
+<body><header><strong><img alt="" width="42" height="42" src="data:image/webp;base64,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">Swing Score Pro</strong><a href="#launch">Launch updates</a></header>
+<main><section class="intro"><div><small>FREE INTERACTIVE DEMO</small>
+<h1>One chart,<br><em>multiple plays.</em></h1>
+<p>Compare a long and a short on the same fictional stock. Tap Balanced or Range reversal to compare entries, stops and targets.</p>
+<a class="cta" href="#lab">Try a different open ↓</a>
+<p class="fine">No sign-up or card. Fictional prices only.</p></div>
+<section id="demo" aria-label="Interactive chart">
+<div class="row"><b>DEMO &nbsp; / &nbsp; 5 min</b><small>SIMULATED</small></div>
+<div id="chart" role="img" aria-label="One session of fictional closing prices with separate long and short price levels"></div>
+<div id="modes" role="group" aria-label="Compare setups"><button aria-pressed="true">Deep stack</button><button aria-pressed="false">Balanced</button><button aria-pressed="false">Range reversal</button></div>
+<div id="levels" aria-live="polite">Loading example…</div>
+</section></section>
+<section id="lab"><div><small>OPENING LAB</small><h2>What if it opens higher?</h2>
+<p>Drag the slider to compare hypothetical opens. The pin is a level the model highlights for review. The whipsaw score reflects the model’s signal for a sharp move and reversal.</p></div>
+<div class="box"><label for="price">Opening price <output id="value" for="price"></output></label>
+<input id="price" type="range" min="0" max="324" value="162" disabled>
+<div class="row"><span>$123.38</span><button id="reset">Reset</button><span>$136.34</span></div>
+<div class="row" aria-live="polite"><div>Model pin<b id="pin">—</b></div><div>Whipsaw score<b id="score">—</b></div></div><p class="fine">Scores are illustrative, not probabilities.</p></div></section>
+<section id="launch"><small>MEMBERSHIP · COMING SOON</small><h2>Want to know when we open?</h2>
+<p>Planned pricing is C$4.29 monthly or C$42.99 yearly. The demo stays free.</p>
+<a id="notify" class="cta" href="mailto:swingscorepro@gmail.com?subject=Swing%20Score%20Pro%20launch%20request&amp;body=Please%20email%20me%20once%20when%20Swing%20Score%20Pro%20opens%20for%20membership.">Request a launch email ↗</a>
+<p class="fine">Opens your email app. Send the message to request one launch notice. You can also email swingscorepro@gmail.com directly or ask us to remove your request.</p></section></main>
+<footer>© Swing Score Pro · Educational demo only. No orders or investment advice. <a href="/privacy/">Privacy</a> <a href="/terms/">Terms</a></footer></body></html>

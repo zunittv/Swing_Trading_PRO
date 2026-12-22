@@ -19,7 +19,74 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Ask Render to process due forecasts and completed opening candles
+        env:
+          SCHEDULE: ${{ github.event.schedule }}
+        shell: python
         run: |
-          curl --fail --silent --show-error --request POST --retry 2 --retry-delay 8 \
-            --max-time 85 --retry-max-time 210 \
-            https://swing-trading-pro.onrender.com/api/opening/cloud/tick
+          import http.client
+          import json
+          import math
+          import os
+          import time
+          from datetime import datetime
+          from email.utils import parsedate_to_datetime
+          from zoneinfo import ZoneInfo
+
+          def retry_seconds(header):
+              value = (header or "").strip()
+              if value.isascii() and value.isdigit():
+                  return int(value) if len(value) < 10 else 10**9
+              try:
+                  when = parsedate_to_datetime(value)
+                  if when.tzinfo:
+                      return max(0, math.ceil(when.timestamp() - time.time()))
+              except (TypeError, ValueError, OverflowError, OSError):
+                  pass
+              return 0
+
+          def wake(timeout):
+              # Never follow redirects or log response bodies. The journal is private.
+              conn = http.client.HTTPSConnection("swing-trading-pro.onrender.com", timeout=timeout)
+              try:
+                  conn.request("POST", "/api/opening/cloud/tick", body=b"")
+                  response = conn.getresponse()
+                  status = response.status
+                  if status == 202:
+                      try:
+                          data = json.loads(response.read(1024))
+                      except ValueError:
+                          data = None
+                      if not isinstance(data, dict) or data.get("accepted") is not True:
+                          raise SystemExit("::error::Invalid journal acknowledgement.")
+                  return status, retry_seconds(response.getheader("Retry-After"))
+              except (OSError, http.client.HTTPException):
+                  return 0, 0
+              finally:
+                  conn.close()
+
+          eastern = ZoneInfo("America/New_York")
+          start = datetime.now(eastern)
+          schedule = os.getenv("SCHEDULE", "")
+          print(f"Started {start.isoformat(timespec='seconds')} ET. Trigger: {schedule or 'manual'}")
+          if schedule and (start.hour >= 11 or (schedule.startswith("31,48 8 ") and (start.hour, start.minute) >= (9, 30))):
+              print("::warning::Delayed morning run. Only existing forecasts can be graded after the bell.")
+
+          # Leave headroom under the five-minute job limit, including cold starts.
+          deadline = time.monotonic() + 260
+          for attempt in range(3):
+              remaining = deadline - time.monotonic()
+              if remaining < 5:
+                  raise SystemExit("::error::No time left for another journal request.")
+              status, requested = wake(min(85, remaining))
+              result = f"HTTP {status}" if status else "connection error or timeout"
+              print(f"Attempt {attempt + 1}: {result}", flush=True)
+              if status == 202:
+                  print("Journal wake accepted. Per-symbol results are in Watchlist opens.")
+                  break
+              if status not in (0, 408, 429, 500, 502, 503, 504) or attempt == 2:
+                  raise SystemExit(f"::error::Journal wake failed ({result}). Check Watchlist opens.")
+              delay = max(requested, (60 if status == 429 else 20) * 2**attempt)
+              if time.monotonic() + delay + 5 >= deadline:
+                  raise SystemExit(f"::error::{result}. Required wait exceeds remaining time. No early retry.")
+              print(f"Retrying in {delay} seconds.", flush=True)
+              time.sleep(delay)

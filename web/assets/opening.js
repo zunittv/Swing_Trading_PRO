@@ -231,7 +231,8 @@ const Opening=(()=>{
     $("opOut").innerHTML=`<div class="between op-heading"><b>${esc(p.symbol)} · ${p.day}</b><span>9:30–10:00 ET</span></div>
       ${data.plans.length>1?tabs(data.plans.map((plan,i)=>[i,plan.name]),selected,"model"):`<b class="op-tag">${esc(p.name)}</b>`}
       <p id="opStatus" role="status" class="${frozen?"":"op-status"}">${esc(message)}</p>
-      ${d.hv_pct?`<p class="op-source">OCC settlement open interest · Option IV unavailable. Using ${d.hv_pct}% annualized volatility from ${d.returns} daily stock returns across all strikes.</p>`:""}
+      ${d.hv_pct?`<p class="op-source">OCC settlement open interest · Report date unknown. Estimated IV ${esc(d.hv_pct)}% from ${esc(d.returns)} daily returns through the reference close, applied across all strikes. Retrieved ${timeET(d.source)}.</p>`:
+        p.name!==inferred?`<p class="op-source">Yahoo Finance · Listed IV · Open interest date unknown. Retrieved ${timeET(d.source)}.</p>`:""}
       ${Object.values(data.issues||{}).map(x=>`<p class="warn">${esc(x)}</p>`).join("")}
       <div class="panel op-slider"><div class="between"><label for="opPrice">Assumed open<br><b id="opGap"></b></label>
         <input id="opPrice" type="number" inputmode="decimal" step=".01" min="${lo/100}" max="${hi/100}"></div>

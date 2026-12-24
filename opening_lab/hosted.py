@@ -43,6 +43,8 @@ def cached(key, ttl, fn):
         def task():
             try:
                 result = fn()
+                if key[0] == "chain" and not result.get("available"):
+                    return result
                 with lock:
                     if len(cache) >= 22:
                         cache.pop(next(iter(cache)))

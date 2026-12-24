@@ -1,17 +1,20 @@
 
 from __future__ import annotations
 
-from datetime import datetime, time
+from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 import csv
 import json
+import logging
 import math
+import re
 
 import numpy as np
 import pandas as pd
 import market_data as yf
 
+logger = logging.getLogger(__name__)
 NY = ZoneInfo("America/New_York")
 BASE = Path(__file__).resolve().parent
 DATA = BASE / "data"
@@ -103,8 +106,8 @@ def _spot(ticker: str) -> float:
 def _expiry_dt(expiry: str) -> datetime | None:
     try:
         d = pd.Timestamp(expiry).date()
-        # Standard equity options stop trading around the regular close.
-        return datetime.combine(d, time(16, 0), tzinfo=NY)
+        from opening_lab.history import close_time
+        return close_time(d)
     except Exception:
         return None
 
@@ -287,7 +290,7 @@ def _load_recent(ticker: str, limit: int = 5) -> list[dict]:
 
 
 def record_gex_snapshot(result: dict):
-    if not result or not result.get("available"):
+    if not result or not result.get("available") or result.get("volatility_estimated"):
         return
     row = {k: result.get(k, "") for k in HISTORY_FIELDS}
     exists = HISTORY.exists()
@@ -298,8 +301,8 @@ def record_gex_snapshot(result: dict):
         writer.writerow(row)
 
 
-def _direction_from_history(ticker: str, net_gex_mm: float, gross_gex_mm: float, config: dict):
-    hist = _load_recent(ticker, limit=4)
+def _direction_from_history(ticker: str, net_gex_mm: float, gross_gex_mm: float, config: dict, estimated=False):
+    hist = [] if estimated else _load_recent(ticker, limit=4)
     threshold_pct = float(config.get("gex_direction_threshold_pct_gross", 1.0))
     threshold_mm = max(0.01, abs(gross_gex_mm) * threshold_pct / 100.0)
 
@@ -374,7 +377,8 @@ def _zero_gamma_level(contracts: dict, spot: float, rate: float):
     return round(float(nearest), 4), sparse
 
 
-def _analyze_naive_gex_direct(ticker: str, config: dict | None = None, spot_override: float | None = None, spot_source: str | None = None) -> dict:
+def _analyze_naive_gex_direct(ticker: str, config: dict | None = None, spot_override: float | None = None, spot_source: str | None = None,
+                              *, modeled=None) -> dict:
     config = config or {}
     ticker = ticker.upper().strip()
 
@@ -386,24 +390,31 @@ def _analyze_naive_gex_direct(ticker: str, config: dict | None = None, spot_over
     except Exception:
         override_spot = 0.0
     spot = override_spot if override_spot > 0 else _spot(ticker)
-    if spot <= 0:
+    if not math.isfinite(spot) or spot <= 0:
         return {"ticker": ticker, "available": False, "reason": "spot unavailable"}
 
-    tkr = yf.Ticker(ticker)
-    try:
-        expiries = list(tkr.options or [])
-    except Exception:
-        expiries = []
+    failure = "no_expiries"
+    if modeled is None:
+        try:
+            tkr = yf.Ticker(ticker)
+            expiries = list(tkr.options or [])
+        except Exception:
+            expiries = []
+            failure = "expiry_lookup_failed"
+    else:
+        expiries = sorted(modeled)
 
     if not expiries:
         return {
             "ticker": ticker,
             "available": False,
             "reason": "no listed option expirations returned",
+            "chain_issue": failure,
             "spot": round(spot, 4),
         }
 
-    now = datetime.now(NY)
+    from opening_lab import history as h
+    now = h.now_et()
     max_dte = int(config.get("gex_max_dte", 60))
     max_exp = int(config.get("gex_max_expirations", 6))
     strike_range = float(config.get("gex_strike_range_pct", 35.0)) / 100.0
@@ -413,10 +424,10 @@ def _analyze_naive_gex_direct(ticker: str, config: dict | None = None, spot_over
     usable_exp = []
     for expiry in expiries:
         exp_dt = _expiry_dt(expiry)
-        if exp_dt is None:
+        if exp_dt is None or not h.trading(exp_dt.date()):
             continue
         dte = (exp_dt - now).total_seconds() / 86400.0
-        if dte < -0.2:
+        if dte <= 0:
             continue
         if dte <= max_dte:
             usable_exp.append((expiry, exp_dt, max(0.03, dte)))
@@ -431,6 +442,7 @@ def _analyze_naive_gex_direct(ticker: str, config: dict | None = None, spot_over
             "spot": round(spot, 4),
         }
 
+    failure = "unusable_rows"
     rows = []
     expiry_summary = []
 
@@ -438,12 +450,18 @@ def _analyze_naive_gex_direct(ticker: str, config: dict | None = None, spot_over
     high_strike = spot * (1.0 + strike_range)
 
     for expiry, exp_dt, dte in usable_exp:
-        try:
-            chain = tkr.option_chain(expiry)
-            calls = chain.calls.copy()
-            puts = chain.puts.copy()
-        except Exception:
-            continue
+        if modeled is None:
+            try:
+                chain = tkr.option_chain(expiry)
+                calls, puts = chain.calls, chain.puts
+            except Exception as exc:
+                failure = "chain_request_failed"
+                if (type(exc).__name__ == "YFRateLimitError" or
+                        getattr(getattr(exc, "response", None), "status_code", None) == 429):
+                    break
+                continue
+        else:
+            calls, puts = modeled[expiry]
 
         exp_call = 0.0
         exp_put = 0.0
@@ -456,8 +474,8 @@ def _analyze_naive_gex_direct(ticker: str, config: dict | None = None, spot_over
             for _, r in frame.iterrows():
                 strike = _num(r.get("strike"))
                 oi = int(max(0, _num(r.get("openInterest"))))
-                iv = _num(r.get("impliedVolatility"))
-                if strike <= 0 or oi < min_oi or iv <= 0:
+                iv = _num(r.get("historicalVolatility" if modeled is not None else "impliedVolatility"))
+                if strike <= 0 or oi < min_oi or iv <= 0.00001:
                     continue
                 if strike < low_strike or strike > high_strike:
                     continue
@@ -504,10 +522,11 @@ def _analyze_naive_gex_direct(ticker: str, config: dict | None = None, spot_over
                 "contracts_counted": int(exp_count),
             })
 
-    if not rows:
+    if {r["side"] for r in rows if r["oi"] > 0} != {"CALL", "PUT"}:
         return {
             "ticker": ticker,
             "available": False,
+            "chain_issue": failure,
             "reason": "no usable option rows after filters",
             "spot": round(spot, 4),
         }
@@ -556,9 +575,12 @@ def _analyze_naive_gex_direct(ticker: str, config: dict | None = None, spot_over
             "open_interest": int(b["oi"]),
         })
 
-    call_wall = max(strike_rows, key=lambda x: x["call_gex_mm"])["strike"] if strike_rows else None
-    put_wall = min(strike_rows, key=lambda x: x["put_gex_mm"])["strike"] if strike_rows else None
-    magnet = max(strike_rows, key=lambda x: abs(x["net_gex_mm"]))["strike"] if strike_rows else None
+    # Select levels before rounding to millions, which can hide small exposures.
+    call_wall = max(by_strike, key=lambda k: by_strike[k]["call_gex"])
+    put_wall = min(by_strike, key=lambda k: by_strike[k]["put_gex"])
+    magnet = max(by_strike, key=lambda k: abs(by_strike[k]["net_gex"]))
+    if not by_strike[magnet]["net_gex"]:
+        magnet = None
 
     contracts = {
         "strike": np.array([r["strike"] for r in rows], dtype=float),
@@ -574,10 +596,12 @@ def _analyze_naive_gex_direct(ticker: str, config: dict | None = None, spot_over
     zero_gamma, gex_profile = _zero_gamma_level(contracts, spot, rate)
     hedge_balance, hedge_balance_profile, hedge_balance_meta = _dealer_hedge_balance_level(contracts, spot, rate)
 
-    trend = _direction_from_history(ticker, net_mm, gross_mm, config)
+    trend = _direction_from_history(ticker, net_mm, gross_mm, config, modeled is not None)
     direction = trend["direction"]
 
-    if regime == "POSITIVE GEX" and direction == "MORE POSITIVE":
+    if modeled is not None:
+        trajectory = "Estimated IV. No comparison with listed-IV history."
+    elif regime == "POSITIVE GEX" and direction == "MORE POSITIVE":
         trajectory = "Stabilizing/pinning pressure is strengthening under the naive model."
     elif regime == "POSITIVE GEX" and direction == "MORE NEGATIVE":
         trajectory = "Still positive, but the stabilizing gamma cushion is weakening."
@@ -643,7 +667,8 @@ def _analyze_naive_gex_direct(ticker: str, config: dict | None = None, spot_over
             "Calls are assigned positive GEX and puts negative GEX for the separate naive GEX regime model.",
             "Dealer Hedge Balance uses a different explicit assumption: public call/put OI is treated as customer-long and dealers as the opposing short-option side; call and put delta hedges can then offset in stock-share terms.",
             "Open interest does not reveal who is long or short. The hedge-balance line is therefore an estimated inventory-equilibrium reference, not observed dealer flow.",
-            "Black-Scholes gamma is estimated from Yahoo implied volatility with zero dividend yield and a configurable flat risk-free rate.",
+            "Gamma uses a single historical volatility estimate across strikes. No listed IV or option quotes."
+            if modeled is not None else "Black-Scholes gamma is estimated from Yahoo implied volatility with zero dividend yield and a configurable flat risk-free rate.",
             "Standard 100-share contract multiplier is assumed; adjusted option contracts can differ.",
             "Open interest updates more slowly than live prices, so intraday GEX changes partly reflect spot/IV movement rather than new positioning.",
         ],
@@ -725,8 +750,8 @@ def analyze_xauusd_options_reference(config: dict | None = None, spot_override: 
                     else f"Yahoo {ref_symbol} gold ETF options reference"
                 ),
             )
-        except Exception as exc:
-            attempts.append(f"{ref_symbol}: {exc}")
+        except Exception:
+            attempts.append(f"{ref_symbol}: reference feed unavailable")
             continue
         if not ref.get("available"):
             attempts.append(f"{ref_symbol}: {ref.get('reason', 'options unavailable')}")
@@ -787,6 +812,8 @@ def analyze_xauusd_options_reference(config: dict | None = None, spot_override: 
                 "XAUUSD has no centralized listed option chain. Higher-priority gold-options references were unavailable through the configured feed, so this snapshot uses "
                 f"{ref_symbol} listed options as a fallback proxy. Strike-derived levels are translated by percentage distance and are reference-only."
             )
+        result.update(chain_source="Yahoo Finance options", volatility_estimated=False,
+                      chain_as_of=datetime.now(NY).isoformat(timespec="seconds"), oi_date=None)
         result["method_note"] = note
         result["assumptions"] = list(ref.get("assumptions", [])) + [note]
         return result
@@ -798,25 +825,77 @@ def analyze_xauusd_options_reference(config: dict | None = None, spot_override: 
     )
 
 
-def analyze_naive_gex(ticker: str, config: dict | None = None, spot_override: float | None = None, spot_source: str | None = None) -> dict:
-    """Public GEX facade. GEX is optional and this function must never hard-fail a caller."""
+def _daily_gex(symbol, config, spot, source):
+    """Reuse Opening Lab validation and split-aware returns, never its forecast cache."""
+    from opening_lab import history as h, occ
+    now = h.now_et()
+    today = now.date()
+    target = today if h.trading(today) and now < h.close_time(today) else h.adjacent(today, 1)
+    report = occ.series(symbol)
+    raw = h._chart(symbol, True)
+    dates = {datetime.fromtimestamp(ts, h.ET).date(): {} for ts in raw["timestamp"]}
+    days, splits = h.attach_daily(symbol, dates, set(), raw, now)
+    end = max(d for d, slots in days.items() if slots.get(-1, {}).get("close"))
+    # Allow one session for publication delay, with the actual cutoff shown.
+    expected = h.adjacent(target)
+    if end < h.adjacent(expected) or end > expected:
+        return {}
+    snapshot = occ.make_chain(symbol, report, days, splits, target,
+                              {"day": end.isoformat(), "close": spot})
+    if not snapshot:
+        return {}
+    groups = {}
+    for expiry, side, strike, interest, hv in snapshot["opening_chain"]:
+        pair = groups.setdefault(expiry, ([], []))
+        pair[0 if side == "CALL" else 1].append(
+            dict(strike=strike, openInterest=interest, historicalVolatility=hv))
+    frames = {exp: (pd.DataFrame(c), pd.DataFrame(p)) for exp, (c, p) in groups.items()}
+    data = _analyze_naive_gex_direct(symbol, config, spot, source, modeled=frames)
+    if not data.get("available"):
+        return {}
+    data.update(chain_source="OCC daily open interest", chain_as_of=snapshot["timestamp"],
+                oi_date=None, volatility_estimated=True, volatility_through=end.isoformat(),
+                history_lagged=end < expected, **snapshot["occ"])
+    return data
+
+
+def analyze_naive_gex(ticker: str, config: dict | None = None, spot_override: float | None = None,
+                      spot_source: str | None = None) -> dict:
+    """Use one complete source per calculation. Opening maps own their as-of rules."""
     config = config or {}
     ticker = str(ticker or "").upper().strip()
-    spot_aliases = {"XAUUSD", "XAU/USD", "XAU-USD"}
+    spot = _num(spot_override)
+    if not config.get("enable_naive_gex", True):
+        return _safe_unavailable(ticker, "disabled", spot=spot)
     try:
-        is_xau = ticker in spot_aliases or bool(getattr(yf, "is_spot_gold", lambda _x: False)(ticker))
-    except Exception:
-        is_xau = ticker in spot_aliases
-    try:
-        if is_xau:
-            return analyze_xauusd_options_reference(config, spot_override=spot_override, spot_source=spot_source)
-        result = _analyze_naive_gex_direct(ticker, config, spot_override=spot_override, spot_source=spot_source)
-        if isinstance(result, dict):
+        if yf.is_spot_gold(ticker) or ticker in {"XAUUSD", "XAU/USD", "XAU-USD"}:
+            return analyze_xauusd_options_reference(config, spot_override, spot_source)
+        result = _analyze_naive_gex_direct(ticker, config, spot_override, spot_source)
+        if result.get("available"):
+            from opening_lab.history import now_et
+            result.update(chain_source="Yahoo Finance options", volatility_estimated=False,
+                          chain_as_of=now_et().isoformat(timespec="seconds"), oi_date=None)
             return result
-        return _safe_unavailable(ticker, "GEX engine returned an invalid result", spot=spot_override)
-    except Exception as exc:
-        return _safe_unavailable(
-            "XAUUSD" if is_xau else ticker,
-            f"GEX refresh failed safely: {exc}",
-            spot=spot_override, reference_only=is_xau,
-        )
+        spot = spot if spot > 0 else _num(result.get("spot"))
+    except Exception:
+        result = _safe_unavailable(ticker, "Listed options unavailable.", spot=spot)
+    if config.get("opening_map") or not config.get("daily_wall_fallback"):
+        return result
+    if spot <= 0:
+        return _safe_unavailable(ticker, "No usable spot. Check the ticker or supply a manual price.")
+    if (not re.fullmatch(r"[A-Z]{1,7}(?:-[A-Z])?", ticker)
+            or yf.is_crypto_symbol(ticker) or yf.is_spot_gold(ticker)):
+        return _safe_unavailable(ticker, "No eligible listed chain for this instrument.", spot=spot)
+    issue = result.get("chain_issue", "listed_unavailable")
+    try:
+        fallback = _daily_gex(ticker, config, spot, spot_source)
+        if fallback.get("available"):
+            fallback["chain_issue"] = issue
+            logger.info("Options primary=%s fallback=occ", issue)
+            return fallback
+    except Exception:
+        # Never log provider bodies, URLs, symbols, spot or account data.
+        pass
+    logger.warning("Options primary=%s fallback=unavailable", issue)
+    return _safe_unavailable(ticker, "Listed options and the OCC estimate are unavailable. Retry later.",
+                             spot=spot)

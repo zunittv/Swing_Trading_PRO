@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
@@ -96,7 +97,7 @@ async def response_cache_control(request, call_next):
     return response
 
 
-_CACHE: dict[str, dict[str, Any]] = {}
+_CACHE: dict[str | tuple, dict[str, Any]] = {}
 _CACHE_LOCK = threading.Lock()
 
 
@@ -104,7 +105,7 @@ def canonical_ticker(value: str) -> str:
     return normalize_symbol(str(value or "").upper().strip())
 
 
-def cache_get(key: str, ttl: int):
+def cache_get(key: str | tuple, ttl: int):
     with _CACHE_LOCK:
         row = _CACHE.get(key)
         if not row:
@@ -115,11 +116,51 @@ def cache_get(key: str, ttl: int):
         return row["value"]
 
 
-def cache_set(key: str, value: Any):
+def cache_set(key: str | tuple, value: Any):
     with _CACHE_LOCK:
         if len(_CACHE) >= 50:
             _CACHE.pop(next(iter(_CACHE)))
         _CACHE[key] = {"time": time.time(), "value": value}
+
+
+# Bound optional work independently of the opening journal. A slow provider
+# must not stall all core analyses or trigger duplicate simultaneous downloads.
+_options_pool = ThreadPoolExecutor(max_workers=4)
+_options_lock = threading.Lock()
+_options_pending = {}
+
+
+def options_snapshot(ticker, spot, source, *, daily=False):
+    from opening_lab import history as h
+    now = h.now_et()
+    session = (now.date(), now >= h.close_time(now.date()))
+    key = ("gex", ticker, spot, source, daily, session)
+    missing = dict(ticker=ticker, available=False, reason="Options feed busy. Retry shortly.")
+
+    def load():
+        try:
+            value = analyze_naive_gex(ticker, {"daily_wall_fallback": daily},
+                                      spot_override=spot if spot > 0 else None, spot_source=source)
+            if value.get("available"):
+                cache_set(key, value)
+            return value
+        finally:
+            with _options_lock:
+                _options_pending.pop(key, None)
+
+    with _options_lock:
+        hit = cache_get(key, 120)
+        if hit is not None:
+            return hit
+        pending = _options_pending.get(key)
+        if pending is None:
+            if len(_options_pending) >= 4:
+                return missing
+            pending = _options_pending[key] = _options_pool.submit(load)
+    try:
+        return pending.result(timeout=15)
+    except Exception:
+        return missing
 
 
 def safe_json(value: Any):
@@ -509,7 +550,7 @@ def candle_volume_live_rr(req: LiveVolumeRRRequest):
         if cached is None:
             cached=safe_json(analyze_live_volume_rr(ticker,req.timeframes,current_price=px,cohort_bars=req.cohort_bars))
             cache_set(key,cached)
-        return {"price_info":safe_json(pinfo),"analysis":cached,"gex":safe_json(gx) if gx is not None else None}
+        return {"price_info":safe_json(pinfo),"analysis":cached,"gex":None}
     except Exception as exc:
         raise HTTPException(502,f"Live 2R volume analysis failed: {type(exc).__name__}: {exc}")
 
@@ -539,9 +580,10 @@ def candle_pattern_live(req: CandlePatternRequest):
                     contexts[tf]["macd_bias"]="BULLISH" if hist>0 else "BEARISH" if hist<0 else "NEUTRAL"
             except Exception:
                 pass
+        gx=None
         if use_gex:
             try:
-                gx=analyze_naive_gex(ticker,{},spot_override=px,spot_source="pattern")
+                gx=options_snapshot(ticker,px,pinfo.get("source"),daily=True)
                 if gx.get("available"):
                     for tf in contexts:
                         if req.logic_mode=="All" or tf in ("30m","1h","4h","1D"):
@@ -553,7 +595,7 @@ def candle_pattern_live(req: CandlePatternRequest):
             manual_risk_lines=req.manual_risk_lines,logic_context_by_tf=contexts
         )
         analysis["plan"]=build_pattern_plan(analysis,req.plan_timeframes or req.timeframes)
-        return {"price_info":safe_json(pinfo),"analysis":safe_json(analysis)}
+        return {"price_info":safe_json(pinfo),"analysis":safe_json(analysis),"gex":safe_json(gx)}
     except Exception as exc:
         raise HTTPException(502,f"Candle pattern analysis failed: {type(exc).__name__}: {exc}")
 
@@ -571,12 +613,9 @@ def pressure_analyze(req: PressureRequest):
         px=float(pinfo.get("price") or 0)
         gx=None
         if req.use_gex:
-            key=f"gex:{ticker}"
-            gx=cache_get(key,300)
-            if gx is None:
-                gx=analyze_naive_gex(ticker,{},spot_override=px if px>0 else None,spot_source=pinfo.get("source"))
-                cache_set(key,gx)
-        key=f"pressure:{ticker}:{req.interval}:{req.lookback_sessions}:{req.bins}:{round(px,4)}:{bool(req.use_gex)}"
+            gx=options_snapshot(ticker,px,pinfo.get("source"),daily=True)
+        key=("pressure",ticker,req.interval,req.lookback_sessions,req.bins,px,
+             req.use_gex,(gx or {}).get("chain_source"),(gx or {}).get("timestamp"))
         cached=cache_get(key,90)
         if cached is not None:
             return {"price_info":safe_json(pinfo),"analysis":cached,"gex":safe_json(gx) if gx is not None else None}
@@ -610,11 +649,7 @@ def exit_auto(req: ExitAutoRequest):
         px=float(pinfo.get("price") or 0)
         gx=None
         if req.use_gex:
-            key=f"gex:{ticker}"
-            gx=cache_get(key,300)
-            if gx is None:
-                gx=analyze_naive_gex(ticker,{},spot_override=px if px>0 else None,spot_source=pinfo.get("source"))
-                cache_set(key,gx)
+            gx=options_snapshot(ticker,px,pinfo.get("source"),daily=True)
         pressure=analyze_volume_positioning(
             ticker,
             config={
@@ -629,7 +664,7 @@ def exit_auto(req: ExitAutoRequest):
             pressure,total_shares=req.shares,
             average_cost=req.average_cost if req.average_cost>0 else None,
         )
-        return {"price_info":safe_json(pinfo),"pressure":safe_json(pressure),"exit_suite":safe_json(suite)}
+        return {"price_info":safe_json(pinfo),"pressure":safe_json(pressure),"exit_suite":safe_json(suite),"gex":safe_json(gx)}
     except Exception as exc:
         raise HTTPException(502,f"EXIT auto analysis failed: {type(exc).__name__}: {exc}")
 
@@ -789,11 +824,7 @@ def gex_analyze(req: GexRequest):
             live_quote=None,secrets={},cache_seconds=5,
         )
         px=float(pinfo.get("price") or 0)
-        key=f"gex:{ticker}"
-        gx=cache_get(key,300)
-        if gx is None:
-            gx=analyze_naive_gex(ticker,{},spot_override=px if px>0 else None,spot_source=pinfo.get("source"))
-            cache_set(key,gx)
+        gx=options_snapshot(ticker,px,pinfo.get("source"),daily=True)
         return {"price_info":safe_json(pinfo),"gex":safe_json(gx)}
     except Exception as exc:
         raise HTTPException(502,f"GEX analysis failed: {type(exc).__name__}: {exc}")
@@ -813,11 +844,7 @@ def bounce_market_stack(req: BounceMarketStackRequest):
         gx=None
         if req.use_gex and result.get("available"):
             spot=float(result.get("spot") or result.get("anchor") or 0)
-            key=f"gex:{ticker}"
-            gx=cache_get(key,300)
-            if gx is None:
-                gx=analyze_naive_gex(ticker,{},spot_override=spot if spot>0 else None,spot_source="Bounce market stack")
-                cache_set(key,gx)
+            gx=options_snapshot(ticker,spot,"Bounce market stack",daily=True)
         return {"analysis":safe_json(result),"gex":safe_json(gx) if gx is not None else None}
     except Exception as exc:
         raise HTTPException(502,f"Bounce market-stack analysis failed: {type(exc).__name__}: {exc}")

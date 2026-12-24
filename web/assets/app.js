@@ -325,10 +325,65 @@ function renderHealth(){
   el.innerHTML=`<h2>🩺 Data Health</h2>${workspaceIntro("First troubleshooting stop","A blank/stale feed should be fixed before interpreting any score or chart.")}<div class="card"><div class="field"><label>Ticker</label><input id="healthTicker" value="${esc(x.ticker||"XAUUSD")}"></div><div class="field"><label>Timeframe</label><select id="healthTf">${["1m","5m","15m","30m","1h","1d"].map(v=>`<option ${v==="5m"?"selected":""}>${v}</option>`).join("")}</select></div><button id="healthRun" class="btn primary">Run provider test</button></div><div id="healthResult"></div>`;
   get("healthRun").onclick=async()=>{const b=get("healthRun");busy(b,true,"Testing…");try{const t=get("healthTicker").value.trim().toUpperCase(),tf=get("healthTf").value;const r=await api(`/api/data-health/${encodeURIComponent(t)}?interval=${encodeURIComponent(tf)}&prepost=true`);const h=r.provider_test||{};get("healthResult").innerHTML=`${stats([["Provider",h.route?.provider||"—"],["Rows",String(h.rows||0)],["OHLC",h.ohlc_valid?"Valid":"Problem"],["Volume",h.volume_present?"Present":"Missing"]])}${card(h.ok?"Healthy":"Needs attention",h.symbol||t,`${h.interval||tf} · ${h.source||""} · last age ${h.age_minutes??"—"} min`,h.ok?"good":"bad")}${(h.warnings||[]).map(w=>notice(esc(w),"warn")).join("")}${h.error?notice(esc(h.error),"error"):""}`;}catch(e){get("healthResult").innerHTML=notice(esc(e.message),"error")}finally{busy(b,false)}};
 }
+function optionsNote(g){
+  if(!g)return "";
+  if(!g.available)return notice("Options unavailable. "+esc(g.reason||"Retry later."),"warn");
+  return notice(esc(gexProvenance(g)),g.volatility_estimated?"warn":"")+gexWarnings(g);
+}
+
+function gexProvenance(g){
+  const stamp = Date.parse(g.chain_as_of || "");
+  const retrieved = Number.isFinite(stamp) ? "Retrieved "+new Date(stamp).toLocaleString("en-US",{
+    timeZone:"America/New_York",timeZoneName:"short"
+  }) : "Retrieval time unknown";
+  return [g.chain_source || "Source unknown",retrieved,
+    g.oi_date ? "Open interest report "+g.oi_date : "Open interest date unknown",
+    g.volatility_estimated===false && "Listed IV"].filter(Boolean).join(" · ");
+}
+
+function gexWarnings(g){
+  return (g.stale?notice("Older snapshot. Refresh before using these levels.","warn"):"")+
+    (g.volatility_estimated?notice("Estimated IV · "+esc(g.hv_pct)+"% historical volatility from "+
+      esc(g.returns)+" daily returns through "+esc(g.volatility_through)+
+      ". Same estimate at every strike. No live option quotes.","warn"):"")+
+    (g.history_lagged?notice("Volatility history is one session behind.","warn"):"")+
+    (g.reference_only?notice("Translated from "+esc(g.reference_symbol)+" as a reference only.","warn"):"");
+}
+
 async function renderGex(){
   const x=state.gex||defaults.gex,el=get("page-gex");
   el.innerHTML=`<h2>GEX &amp; Options Walls</h2><button class="btn" data-bell="gex">Opening scenarios ↗</button>${workspaceIntro("Options positioning context","Use call/put walls, zero gamma and magnet levels as context beside price/volume structure—not as standalone entries.")}<div class="card"><div class="field"><label>Ticker</label><input id="gexTicker" value="${esc(x.ticker)}"></div><div class="field"><label>Manual price fallback</label><input id="gexManual" type="number" step="0.01" value="${x.manualPrice||0}"></div><button id="gexRun" class="btn primary">Analyze options walls</button></div><div id="gexResult"></div>`;
-  get("gexRun").onclick=async()=>{const b=get("gexRun");busy(b,true,"Analyzing…");try{const ticker=get("gexTicker").value.trim().toUpperCase(),manual=+get("gexManual").value||0;state.gex={...x,ticker,manualPrice:manual};state.product={...state.product,ticker};saveState();const r=await api("/api/gex/analyze",{method:"POST",body:JSON.stringify({ticker,manual_price:manual,price_mode:x.priceMode})});const g=r.gex||{};get("gexResult").innerHTML=`${stats([["Spot",money(g.spot||r.price_info?.price,2)],["Call wall",money(g.call_wall,2)],["Put wall",money(g.put_wall,2)],["Zero gamma",money(g.zero_gamma_spot??g.zero_gamma,2)]])}${stats([["Gamma magnet",money(g.gamma_magnet,2)],["Net GEX",num(g.net_gex_mm,2)+"M"],["Regime",g.direction||g.regime||"—"],["Reference",g.reference_market||g.reference_symbol||"Native"]])}${g.reference_only?notice("XAUUSD options values are a labeled gold-options reference layer, not native spot options.","warn"):""}`;}catch(e){get("gexResult").innerHTML=notice(esc(e.message),"error")}finally{busy(b,false)}};
+  let revision=0;
+  for(const id of ["gexTicker","gexManual"]){
+    get(id).oninput=()=>{revision++;get("gexResult").replaceChildren()};
+  }
+  get("gexRun").onclick=async()=>{
+    const current=++revision;
+    const b=get("gexRun"),out=get("gexResult");
+    const ticker=get("gexTicker").value.trim().toUpperCase(),manual=+get("gexManual").value||0;
+    state.gex={...x,ticker,manualPrice:manual};
+    state.product={...state.product,ticker};
+    saveState();
+    busy(b,true,"Analyzing…");
+    out.textContent="Checking options for "+ticker+"…";
+    try{
+      const r=await api("/api/gex/analyze",{method:"POST",body:JSON.stringify({
+        ticker,manual_price:manual,price_mode:x.priceMode
+      })});
+      if(current!==revision||!out.isConnected)return;
+      const g=r.gex||{},pi=r.price_info||{};
+      const level=n=>Number.isFinite(n)&&n>0?money(n,2):"—";
+      out.innerHTML=card(ticker,"Spot "+level(g.spot||pi.price),
+        pi.is_manual?"Manual spot":pi.stale?"Older spot quote":pi.source||"")+optionsNote(g);
+      if(!g.available)return;
+      out.innerHTML+=stats([["Call wall",level(g.call_wall)],["Put wall",level(g.put_wall)],
+        ["Zero gamma",level(g.zero_gamma_spot??g.zero_gamma)],["Gamma magnet",level(g.gamma_magnet)],
+        ["Net GEX",Number.isFinite(g.net_gex_mm)?num(g.net_gex_mm,2)+"M":"—"],
+        ["Regime",g.regime||"—"],["Change",g.direction||"—"],
+        ["Reference",g.reference_market||g.reference_symbol||g.chain_source||"—"]]);
+    }catch(e){if(current===revision)out.innerHTML=notice(esc(e.message),"error")}
+    finally{busy(b,false)}
+  };
 }
 
 async function renderHome(){
@@ -624,7 +679,7 @@ All buyer/seller and stop/TP labels are inferred from OHLCV. Actual hidden order
         return `<tr><td>${esc(x.timeframe)}</td><td>${num(x.pattern_score,0)}</td><td>${money(br.price,2)}</td><td>${money(cb.tp_2r,2)}</td><td>${money(sr.price,2)}</td><td>${money(cs.tp_2r,2)}</td><td>${num(x.buyer_pressure_pct,0)}%</td><td>${num(x.seller_pressure_pct,0)}%</td><td>${num(x.volume_multiple,2)}x</td><td>${esc(x.prediction||"")}</td></tr>`;
       }).join("");
       get("cvPatternResult").innerHTML=
-        card(r.pattern_signal||"Pattern",`${num(r.pattern_alignment_score,0)}/100`,`${money(r.current_price,2)} · major ${num(r.major_score,0)} · minor ${num(r.minor_score,0)}`,r.pattern_alignment_score>=70?"good":r.pattern_alignment_score>=55?"warn":"")+
+        optionsNote(out.gex)+card(r.pattern_signal||"Pattern",`${num(r.pattern_alignment_score,0)}/100`,`${money(r.current_price,2)} · major ${num(r.major_score,0)} · minor ${num(r.minor_score,0)}`,r.pattern_alignment_score>=70?"good":r.pattern_alignment_score>=55?"warn":"")+
         card(`Plan · ${plan.direction||"WAIT"}`,`Entry ${money(plan.entry,2)}`,`Stop ${money(plan.stop,2)} · 2R target ${money(plan.target_2r,2)} · strongest ${(plan.strongest_timeframes||[]).join(", ")}`,plan.direction==="LONG"?"good":plan.direction==="SHORT"?"bad":"warn")+
         `<div class="card"><table><thead><tr><th>TF</th><th>Score</th><th>Buyer risk</th><th>Buyer TP</th><th>Seller risk</th><th>Seller TP</th><th>Buy</th><th>Sell</th><th>Vol</th><th>Prediction</th></tr></thead><tbody>${rows}</tbody></table></div>`+
         notice(esc(r.method_note||""));
@@ -1034,7 +1089,7 @@ function renderExitAutoResult(){
     return `<tr><td>${esc(rk)}</td><td>${money(z.range_low,2)}</td><td>${money(z.range_66,2)}</td><td>${money(z.range_high,2)}</td><td>${money(z.average_exit_price,2)}</td><td>${money(z.proceeds,2)}</td></tr>`;
   }).join("");
   const pnl=s.estimated_pnl==null?"—":`${money(s.estimated_pnl,2)} (${num(s.estimated_pnl_pct,2)}%)`;
-  out.innerHTML=
+  out.innerHTML=optionsNote(exitSuite.gex)+
     stats([
       ["Spot",money(exitSuite.spot,2)],
       ["Pressure",`${num(exitSuite.pressure_score,1)} · ${exitSuite.pressure_bias||""}`],
@@ -1072,7 +1127,7 @@ async function analyzeExit(){
       interval:state.exit.interval,lookback_sessions:state.exit.sessions,bins:state.exit.bins,
       manual_price:state.exit.manualPrice,price_mode:state.exit.priceMode,use_gex:state.exit.useGex
     })});
-    exitSuite=r.exit_suite||{};
+    exitSuite={...r.exit_suite,gex:r.gex};
     renderExitAutoResult();
   }catch(e){
     get("eAutoResult").innerHTML=notice(esc(e.message),"error");
@@ -1261,7 +1316,7 @@ async function analyzePressure(){
       card(`${r.ticker} · ${r.bias}`,`Pressure ${num(r.pressure_score,0)}/100`,`Price ${money(r.spot,2)} · ${esc(pi.source||"analysis")} · confidence ${num(r.confidence,0)}%`,tone)+
       stats([["Entry",simple.entry==null?"WAIT":money(simple.entry,2)],["Stop",simple.stop==null?"—":money(simple.stop,2)],["1.5R",simple.target_1_5r==null?"—":money(simple.target_1_5r,2)],["2R",simple.target_2r==null?"—":money(simple.target_2r,2)]])+
       stats([["Upside stack",simple.likely_upside_squeeze_or_selloff==null?"—":money(simple.likely_upside_squeeze_or_selloff,2)],["Downside stack",simple.likely_downside_flush_or_cover==null?"—":money(simple.likely_downside_flush_or_cover,2)]])+
-      (gx&&gx.available?bounceWallBlock(gx):"")+
+      bounceWallBlock(gx)+
       `<div class="row">${simple.likely_upside_squeeze_or_selloff==null?"":`<button class="btn grow" id="pUpCascade">↗ Upside cascade</button>`}${simple.likely_downside_flush_or_cover==null?"":`<button class="btn grow" id="pDownCascade">↘ Downside cascade</button>`}</div><div id="pCascadeResult"></div>`+
       `<h3>LONG</h3>`+card(lp.status||"LONG",`Entry ${money(lp.entry_zone_low,2)} – ${money(lp.entry_zone_high,2)}`,`Stop ${money(lp.stop,2)} · 1.5R ${money(lp.target_1_5r,2)} · 2R ${money(lp.target_2r,2)}`)+
       `<h3>SHORT</h3>`+card(sp.status||"SHORT",`Entry ${money(sp.entry_zone_low,2)} – ${money(sp.entry_zone_high,2)}`,`Stop ${money(sp.stop,2)} · 1.5R ${money(sp.target_1_5r,2)} · 2R ${money(sp.target_2r,2)}`)+
@@ -1305,12 +1360,12 @@ function bounceWallBlock(gx){
   const warning=gx.reference_only?(gx.reference_quality==="fallback"?
     notice("XAUUSD options context is using the GLD fallback proxy because a usable GC options chain was not returned. Levels are translated to XAUUSD-equivalent prices.","warn"):
     notice(`XAUUSD options context uses ${esc(gx.reference_market||"GC options reference")}${basis}. These are reference levels, not native spot-XAUUSD options.`,"good")):"";
-  return `<h3>🧱 Options walls</h3>${stats([
+  return optionsNote(gx)+`<h3>🧱 Options walls</h3>${stats([
     ["Call wall",gx.call_wall==null?"—":money(gx.call_wall,2)],
     ["Put wall",gx.put_wall==null?"—":money(gx.put_wall,2)],
     ["Zero gamma",gx.zero_gamma_spot==null?"—":money(gx.zero_gamma_spot,2)],
     ["Gamma magnet",gx.gamma_magnet==null?"—":money(gx.gamma_magnet,2)]
-  ])}<div class="small">${esc(gx.reference_market||"Native listed options")}${ref}</div>${warning}`;
+  ])}<div class="small">${esc(gx.reference_market||"")}${ref}</div>${warning}`;
 }
 
 function bounceScenarioBlock(title,sc){

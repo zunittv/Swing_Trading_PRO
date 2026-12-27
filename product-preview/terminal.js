@@ -53,8 +53,233 @@ fetch("/samples/1.5.json").then(r=>r.json()).then(data=>{
       status.textContent="Select and copy this link to share the example.";
     }
   };
+// Use the same fictional candles already drawn above. No account, storage, or background service.
+function demoScanners(bars, plans) {
+  const root = document.getElementById('scanner-preview');
+  if (!root || !root.querySelector || bars.length < 35) return () => {};
+  const box = root.querySelector('.scan-body');
+  const node = (parent, tag, value, cls) => {
+    const item = document.createElement(tag);
+    if (value != null) item.textContent = value;
+    if (cls) item.className = cls;
+    parent.append(item);
+    return item;
+  };
+  const button = (parent, label, action) => {
+    const item = node(parent, 'button', label);
+    item.type = 'button';
+    item.addEventListener('click', action);
+    return item;
+  };
+  // Arrow keys move within one tab list, including the nested lists.
+  function tabs(parent, name, prefix, titles) {
+    const row = node(parent, 'div', null, 'scan-tabs');
+    row.setAttribute('role', 'tablist');
+    row.setAttribute('aria-label', name);
+    const panels = titles.map((title, i) => {
+      const tab = button(row, title, () => select(i));
+      const panel = node(parent, 'div', null, 'scan-panel');
+      tab.id = prefix+'-tab-'+i;
+      panel.id = prefix+'-view-'+i;
+      panel.tabIndex = 0;
+      tab.setAttribute('role', 'tab');
+      tab.setAttribute('aria-controls', panel.id);
+      panel.setAttribute('role', 'tabpanel');
+      panel.setAttribute('aria-labelledby', tab.id);
+      tab.addEventListener('keydown', e => {
+        const n = titles.length;
+        const next = {ArrowRight:(i+1)%n,ArrowLeft:(i+n-1)%n,Home:0,End:n-1}[e.key];
+        if (!Number.isInteger(next)) return;
+        e.preventDefault();
+        select(next);
+        row.children[next].focus();
+      });
+      return panel;
+    });
+    function select(current) {
+      panels.forEach((panel, i) => {
+        panel.hidden = i !== current;
+        row.children[i].tabIndex = i === current ? 0 : -1;
+        row.children[i].setAttribute('aria-selected', String(i === current));
+      });
+    }
+    select(0);
+    return panels;
+  }
+  const money = x => '$'+x.toFixed(2);
+  const signed = (x, n=2) => (x>0?'+':'')+x.toFixed(n);
+  const text = (p, message) => node(p, 'p', message);
+  const metrics = (parent, rows) => {
+    const list = node(parent, 'dl');
+    for (const [title, value] of rows) {
+      const item = node(list, 'div');
+      node(item, 'dt', title);
+      node(item, 'dd', value);
+    }
+    return list;
+  };
+  const closes = bars.map(bar => bar[3]);
+  const end = closes.length-1;
+  const ema = (values, n) => {
+    const out = [];
+    out[n-1] = values.slice(0,n).reduce((a,b)=>a+b, 0)/n;
+    for (let i=n; i<values.length; i++) out[i] = out[i-1]+2*(values[i]-out[i-1])/(n+1);
+    return out;
+  };
+  const fast=ema(closes,12), slow=ema(closes,26);
+  const macd=slow.map((v,i) => fast[i]-v);
+  const signal=Array(25).concat(ema(macd.slice(25),9));
+  const gap=signal.map((s,i)=>macd[i]-s);
+  const rsi=[];
+  let gains=0, losses=0;
+  for (let i=1; i<=end; i++) {
+    const d=closes[i]-closes[i-1];
+    gains=(i>14?gains*13/14:gains)+Math.max(0,d);
+    losses=(i>14?losses*13/14:losses)+Math.max(0,-d);
+    if (i>=14) rsi[i]=gains+losses===0?50:100*gains/(gains+losses);
+  }
+  const indices=closes.map((_,i)=>i);
+  const crossing=(i,up)=> i>=34 && (up?gap[i-1]<=0 && gap[i]>0:gap[i-1]>=0 && gap[i]<0);
+  const [market,desk,study,saved,performance,lab,background] = tabs(box,'Scanners','scan',
+    ['Market','Desk plays','MACD + RSI','Saved scans','Performance','MACD Lab','Background scans']);
+  const [overlay,builder,replay,alerts] = tabs(lab,'MACD Lab','scan-lab',
+    ['Live Overlay','Pattern Builder','Historical Replay','Alerts']);
+  const [momentum,pullback,pattern] = tabs(background,'Background scans','scan-bg',
+    ['Momentum','Growth Pullback','MACD Pattern']);
+  const last=closes[end], open=bars[0][0];
+  const low=Math.min(...bars.map(b=>b[2])), high=Math.max(...bars.map(b=>b[1]));
+  metrics(market,[['Last close',money(last)],['Session low',money(low)],['Session high',money(high)]]);
+  text(market,'DEMO only. These prices come from the fictional five-minute candles above.');
+  function showPlans() {
+    desk.replaceChildren();
+    for (const p of plans()) {
+      metrics(desk,[[p.name+' entry',money(p.entry)],['Stop',money(p.stop)],['Target',money(p.target)],
+                    ['Gross reward / risk',(Math.abs(p.target-p.entry)/Math.abs(p.entry-p.stop)).toFixed(2)+'×']]);
+    }
+    text(desk,'Change the setup on the chart above to compare the levels before costs.');
+  }
+  showPlans();
+  metrics(study,[['MACD (12, 26)',signed(macd[end],3)],['Signal (9)',signed(signal[end],3)],['RSI (14)',rsi[end].toFixed(1)]]);
+  text(study,'MACD compares two moving averages. The signal smooths MACD. An RSI above 50 means gains outweighed losses over the lookback.');
+  const snapshots=[];
+  const saveNotice=node(desk,'p');
+  saveNotice.setAttribute('role','status');
+  function renderSaved() {
+    saved.replaceChildren();
+    text(saved,snapshots.length?'Your last three examples stay here until you reload.':'Choose Desk plays, then Save example. Your examples stay in this page until you reload.');
+    snapshots.forEach(line=>node(saved,'p',line,'scan-record'));
+    if (snapshots.length) button(saved,'Clear examples',()=>{snapshots.length=0; renderSaved(); saved.focus()});
+  }
+  renderSaved();
+  function syncPlans() {
+    showPlans();
+    button(desk,'Save example',()=>{
+      const line=plans().map(p=>p.name+' · Entry '+money(p.entry)+' · Stop '+money(p.stop)+' · Target '+money(p.target)).join(' / ');
+      const old=snapshots.indexOf(line);
+      if (old>=0) snapshots.splice(old,1);
+      snapshots.unshift(line);
+      snapshots.length=Math.min(3,snapshots.length);
+      renderSaved();
+      saveNotice.textContent='Saved in Saved scans for this page.';
+    });
+    saveNotice.textContent='';
+    desk.append(saveNotice);
+  }
+  syncPlans();
+  let peak=open, drawdown=0;
+  closes.forEach(close=>{peak=Math.max(peak,close); drawdown=Math.min(drawdown,100*(close/peak-1))});
+  metrics(performance,[['Open to close',signed(100*(last/open-1))+'%'],['Largest pullback',drawdown.toFixed(2)+'%'],
+      ['Up candles',bars.filter(b=>b[3]>b[0]).length+' of '+bars.length]]);
+  text(performance,'The pullback uses closing prices after the open. These changes describe the fictional session, without assuming a trade.');
+  text(overlay,'Live Overlay uses the final example candle. The chart stays fixed in this demo.');
+  function lines(panel,index) {
+    const label='MACD '+signed(macd[index],3)+' and signal '+signed(signal[index],3)+' through candle '+(index+1);
+    const ns='http://www.w3.org/2000/svg', svg=document.createElementNS(ns,'svg');
+    svg.setAttribute('viewBox','0 0 560 88');
+    svg.setAttribute('role','img');
+    svg.setAttribute('aria-label',label);
+    const values=[...macd.slice(33,index+1), ...signal.slice(33,index+1)];
+    const bottom=Math.min(0,...values), top=Math.max(0,...values);
+    const y=value=>82-(value-bottom)*76/Math.max(.00001,top-bottom);
+    function draw(points,stroke,width) {
+      const line=document.createElementNS(ns,'polyline');
+      line.setAttribute('fill','none');
+      line.setAttribute('stroke',stroke);
+      line.setAttribute('stroke-width',width);
+      line.setAttribute('points',points);
+      svg.append(line);
+    }
+    draw('4,'+y(0)+' 556,'+y(0),'#426076',1);
+    for (const [data,color] of [[macd,'#60f1cb'],[signal,'#f3c16e']]) {
+      draw(data.slice(33,index+1).map((v,i)=>(4+i*552/(index-33))+','+y(v)).join(' '),color,2.5);
+    }
+    panel.append(svg);
+    const key=node(panel,'div',null,'scan-key');
+    node(key,'span','MACD '+signed(macd[index],3));
+    node(key,'span','Signal '+signed(signal[index],3));
+  }
+  lines(overlay,end);
+  function chooser(panel,name,options) {
+    const field=node(panel,'label',name);
+    const select=node(field,'select');
+    options.forEach(title=>node(select,'option',title));
+    return select;
+  }
+  const rule=chooser(builder,'MACD',['Above signal','Below signal','Crosses above','Crosses below']);
+  const strength=chooser(builder,'RSI',['Any value','At least 50','Below 50']);
+  const result=node(builder,'p');
+  result.setAttribute('role','status');
+  const matches=i=>i>=34 && [gap[i]>0,gap[i]<0,crossing(i,true),crossing(i,false)][rule.selectedIndex]
+                  && [true,rsi[i]>=50,rsi[i]<50][strength.selectedIndex];
+  function count(test,start) {
+    const hits=indices.slice(start).filter(test);
+    return hits.length+' of '+(indices.length-start)+' eligible candles matched.'+
+      (hits.length?' Last match at candle '+(hits[hits.length-1]+1)+'.':'');
+  }
+  function evaluate() {
+    result.textContent=count(matches,34);
+    patternSummary.textContent='Uses Pattern Builder · '+rule.value+' · RSI '+strength.value+'.';
+    patternOutput.textContent='';
+  }
+  const slider=node(node(replay,'label','Replay candle'),'input');
+  slider.type='range'; slider.min='35'; slider.max=String(end+1); slider.value=String(end+1);
+  const frame=node(replay,'div');
+  function replayTo() {
+    const i=Number(slider.value)-1;
+    frame.replaceChildren();
+    const readout='Candle '+(i+1)+' of '+(end+1)+' · Close '+money(closes[i]);
+    slider.setAttribute('aria-valuetext',readout);
+    text(frame,readout);
+    lines(frame,i);
+  }
+  slider.addEventListener('input',replayTo); replayTo();
+  const direction=chooser(alerts,'Alert condition',['Cross above signal','Cross below signal']);
+  const alertText=text(alerts,'Test the condition on this sample. No messages are sent.');
+  alertText.setAttribute('role','status');
+  button(alerts,'Test alert',()=>{alertText.textContent=count(i=>crossing(i,direction.selectedIndex===0),34)+' No messages sent.'});
+  direction.onchange=()=>{alertText.textContent='Test the condition on this sample. No messages are sent.'};
+  function scan(panel,definition,test,first) {
+    const desc=text(panel,definition);
+    text(panel,'Runs once on this example. No scan continues in the background.');
+    const output=node(panel,'p');
+    output.setAttribute('role','status');
+    button(panel,'Run example',()=>{output.textContent=count(test,first)});
+    return [desc,output];
+  }
+  scan(momentum,'Find closes above the close three candles earlier with RSI above 50.',i=>closes[i]>closes[i-3] && rsi[i]>50,14);
+  scan(pullback,'Find a lower close that still sits above the 26-candle exponential moving average.',i=>closes[i]<closes[i-1] && closes[i]>slow[i],25);
+  const [patternSummary,patternOutput]=scan(pattern,'',matches,34);
+  rule.onchange=strength.onchange=evaluate; evaluate();
+  root.hidden=false;
+  return syncPlans;
+}
+
+  const refreshScanners=demoScanners(bars.map(b=>[b.open,b.high,b.low,b.close]),()=>
+    data.plays.slice(selected*2,selected*2+2).map(p=>({...p,name:p.id+' '+p.side})));
   function show(i){
-    selected=i;refresh();
+    selected=i;
+    refreshScanners();
+    refresh();
     const plays=data.plays.slice(i*2,i*2+2);
     [...el("modes").children].forEach((b,j)=>b.setAttribute("aria-pressed",String(j===i)));
     const svg=['<svg viewBox="0 0 484 255" aria-hidden="true">'];

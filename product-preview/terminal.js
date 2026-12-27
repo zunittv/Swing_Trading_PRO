@@ -270,8 +270,100 @@ function demoScanners(bars, plans) {
   scan(pullback,'Find a lower close that still sits above the 26-candle exponential moving average.',i=>closes[i]<closes[i-1] && closes[i]>slow[i],25);
   const [patternSummary,patternOutput]=scan(pattern,'',matches,34);
   rule.onchange=strength.onchange=evaluate; evaluate();
+  // Two illustrative fills on the public fictional chart, using integer cents.
+  function exitExample() {
+    const section=document.getElementById('exit-calculator');
+    if (!section) return () => {};
+    const body=section.querySelector('.scan-body');
+    body.replaceChildren();
+    const [auto,manual]=tabs(body,'Exit calculator','exit',['Auto','Manual']);
+    const common=node(body,'div',null,'exit-fields');
+    body.insertBefore(common,auto);
+    const side=plans().length>1 ? chooser(common,'Chart side',['Long','Short']) : null;
+    const field=(parent,title,low,high,step)=>{
+      const input=node(node(parent,'label',title),'input');
+      Object.assign(input,{type:'number',min:low,max:high,step,required:true,
+                           inputMode:step===1?'numeric':'decimal'});
+      return input;
+    };
+    const size=field(common,'Shares',4,10000,1);
+    size.value=100;
+    const split=chooser(common,'First exit',['25%','50%','75%']);
+    split.selectedIndex=1;
+    const entry=node(body,'p',null,'exit-plan');
+    body.insertBefore(entry,auto);
+    text(auto,'The first exit is halfway from entry to target. The rest closes at the target.');
+    const custom=node(manual,'div',null,'exit-fields');
+    const first=field(custom,'First price ($)',0.01,9999.99,0.01);
+    const last=field(custom,'Final price ($)',0.01,9999.99,0.01);
+    button(custom,'Use chart prices',sync);
+    const outputs=[auto,manual].map(panel=>{
+      const out=node(panel,'div');
+      out.setAttribute('role','status');
+      out.setAttribute('aria-atomic','true');
+      return out;
+    });
+    text(body,'Fictional shares · Both exits assumed filled · Before fees and slippage.');
+    let start,half,target,direction;
+    const amount=cents=>money(cents/100);
+    function compute() {
+      const shares=size.valueAsNumber;
+      const part=Math.round(shares*(split.selectedIndex+1)/4);
+      const rest=shares-part;
+      [size,first,last].forEach(input=>input.setAttribute('aria-invalid',String(!input.validity.valid)));
+      outputs.forEach((out,i)=>{
+        out.replaceChildren();
+        if (!size.validity.valid) {
+          text(out,'Enter 4 to 10,000 whole shares.');
+          return;
+        }
+        if (i && (!first.validity.valid || !last.validity.valid)) {
+          text(out,'Enter two prices from $0.01 to $9,999.99 in whole cents.');
+          return;
+        }
+        const a=i ? Math.round(first.valueAsNumber*100) : half;
+        const b=i ? Math.round(last.valueAsNumber*100) : target;
+        const total=part*a+rest*b;
+        const pnl=direction*(total-start*shares);
+        const result=metrics(out,[
+          ['First · '+part+(part===1?' share':' shares'),amount(a)],['Final · '+rest+(rest===1?' share':' shares'),amount(b)],
+          ['Average exit',amount(Math.round(total/shares))],
+          ['Gross P/L',(pnl<0?'−':pnl>0?'+':'')+amount(Math.abs(pnl))]
+        ]);
+        result.lastElementChild.className=pnl<0?'exit-loss':'exit-gain';
+      });
+    }
+    function sync() {
+      const play=plans()[side ? side.selectedIndex : 0];
+      start=Math.round(play.entry*100);
+      target=Math.round(play.target*100);
+      half=Math.round((start+target)/2);
+      direction=target>start ? 1 : -1;
+      first.value=(half/100).toFixed(2);
+      last.value=(target/100).toFixed(2);
+      entry.textContent=play.name+' · Entry '+amount(start)+' · Target '+amount(target);
+      compute();
+    }
+    for (const input of [size,first,last]) input.addEventListener('input',compute);
+    split.addEventListener('change',compute);
+    if (side) side.addEventListener('change',sync);
+    function reveal() {
+      section.open=true;
+      section.querySelector('[aria-selected="true"]').focus({preventScroll:true});
+      section.scrollIntoView({block:'start'});
+    }
+    document.querySelector('header a[href="#exit-calculator"]').addEventListener('click',event=>{
+      if (event.button===0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) reveal();
+    });
+    const fromHash=()=>{if (location.hash==='#exit-calculator') reveal()};
+    window.addEventListener('hashchange',fromHash);
+    sync();
+    fromHash();
+    return sync;
+  }
+  const updateExit=exitExample();
   root.hidden=false;
-  return syncPlans;
+  return ()=>{syncPlans();updateExit()};
 }
 
   const refreshScanners=demoScanners(bars.map(b=>[b.open,b.high,b.low,b.close]),()=>
